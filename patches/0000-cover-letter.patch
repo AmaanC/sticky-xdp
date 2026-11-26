@@ -18,16 +18,16 @@ path passes an extack that is not valid for XDP_SETUP_XSK_POOL. It is
 latent with CONFIG_INIT_STACK_ALL_ZERO and was reproduced on a kernel
 built with CONFIG_INIT_STACK_ALL_PATTERN.
 
-Other drivers avoid the first problem by running their checks only
-when a program is installed (mlx5, ice, veth), and by refusing an MTU
-change that an attached program cannot handle (those three, and i40e,
-ixgbe, igc). gve already refuses HW-GRO, header split and RX buffer
-size changes, and queue count changes that XDP cannot use, while a
-program is attached, but not an MTU change, and those guards do not
-cover a zero-copy pool that was enabled without a program: raising the
-queue counts then makes the pool disable fail in the same way. This
-series makes gve run its check only on install, so that removal is not
-refused whichever setting changed.
+Other drivers avoid the first problem by running their checks only when
+a program is installed (mlx5, ice, veth), and by refusing an MTU change
+that an attached program cannot handle (those three, and i40e, ixgbe,
+igc). gve already refuses HW-GRO, header split and RX buffer size
+changes, and queue count changes that XDP cannot use, while a program is
+attached, but not an MTU change, and those guards do not cover a
+zero-copy pool that was enabled without a program: raising the queue
+counts then makes the pool disable fail in the same way. This series
+makes gve run its check only on install, so that removal no longer
+depends on the configuration passing the XDP check.
 
 Not changed by this series: gve still lets the MTU be raised past the
 XDP limit while a program is attached, and the GQI receive path runs

@@ -26,23 +26,23 @@ drops its reference while the driver keeps running the program:
   WARNING: net/core/dev.c:10824 at bpf_xdp_link_release+0x194/0x1a0, CPU#0: xdp-hold/1293
 
 After that no program is listed on the device, the program still
-processes packets, and it stays loaded until reboot.
+processes packets, and its reference is never dropped.
 
 Only run the check when a program is installed or a pool is enabled.
 Installing at an unsupported MTU is still refused.
 
-Reproduced on gVNIC in GQI-QPL mode (GCE n2-standard-4) on net at
-commit ef3e21c61baa ("net/tcp-ao: fix reset key lookup for IPv4
-segments on IPv6 listeners") with the commands above, on an unmodified
-kernel and without error injection; the output above is from that
-kernel. The bpf_link case needs a small loader, reproduce.sh at the
+Reproduced on gVNIC in GQI-QPL mode (GCE n2-standard-4) on net at commit
+ef3e21c61baa ("net/tcp-ao: fix reset key lookup for IPv4 segments on
+IPv6 listeners") with the equivalent of the commands above, on an
+unmodified kernel and without error injection; the output above is from
+that kernel. The bpf_link case needs a small loader, reproduce.sh at the
 Link below runs both. With this patch applied to the same tree, both
 removals succeed, there is no warning, the program stops processing
 packets, and a new attach at MTU 4000 is still refused. The same was
 seen on 6.12.117. gve_xdp() and the check are shared by the two queue
 formats that support XDP, GQI-QPL and DQO-RDA; only GQI-QPL was run.
-drivers/net/queues.py passes with the series applied;
-drivers/net/xdp.py was not run, it needs a second host.
+drivers/net/queues.py passes with the series applied; drivers/net/xdp.py
+was not run, it needs a second host.
 
 The AF_XDP pool disable path was tested on a second VM of the same
 type on a network with MTU 3000, because gve only enables a zero-copy

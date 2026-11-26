@@ -162,7 +162,7 @@ socket is bound, and must release it when the socket is closed.
 | What is removed, and how | What happens |
 |---|---|
 | A program, with `ip link set dev X xdp off` | Refused with `EOPNOTSUPP` until the MTU is lowered again |
-| A program, by closing its `bpf_link` | The kernel logs a WARNING and forgets the link. `ip link` shows no program, but the driver keeps running it on received packets, and it stays loaded |
+| A program, by closing its `bpf_link` | The kernel logs a WARNING and forgets the link. `ip link` shows no program, but the driver keeps running it on received packets, and its reference is never dropped |
 | A zero-copy pool, by closing the AF_XDP socket | The kernel logs `Failed to disable zero-copy!` and carries on, although the driver has not released the pool |
 
 **Impact.** gve devices that use XDP in the driver, or AF_XDP zero-copy, and
