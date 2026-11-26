@@ -1,4 +1,4 @@
-# patch2/test-pool-disable.sh ens4, 2026-11-26
+# repro/xsk/pool-after-mtu-raise.sh ens4, 2026-11-26
 # GCE n2-standard-4, gVNIC GQI-QPL, network MTU 3000
 # net ef3e21c61baa, unmodified
 == Setup

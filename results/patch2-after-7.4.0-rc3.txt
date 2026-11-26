@@ -1,7 +1,7 @@
 # 2026-11-26, GCE n2-standard-4, gVNIC GQI-QPL, RX 2 / TX 2 (max 2), MTU 1460
 # kernel 7.4.0-rc3-p2-after+ : net ef3e21c61baa + patch 1 + patch 2,
 # CONFIG_INIT_STACK_ALL_PATTERN=y
-# command: sudo patch2/xsk_trigger ens4 0 ; sudo dmesg | tail -15
+# command: sudo repro/xsk/xsk_trigger ens4 0 ; sudo dmesg | tail -15
 [    6.254300] gve 0000:00:04.0 ens4: Device link is up.
 [   13.470475] systemd-ssh-generator[895]: Failed to query local AF_VSOCK CID: Cannot assign requested address
 [  110.374642] gve 0000:00:04.0 ens4: XDP load failed: The number of configured RX queues 2 should be equal to the number of configured TX queues 2 and the number of configured RX/TX queues should be less than or equal to half the maximum number of RX/TX queues 2.

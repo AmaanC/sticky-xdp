@@ -1,4 +1,4 @@
-# patch2: reproducing the xsk-extack bug
+# Patch 2/2: reproducing the extack bug on the AF_XDP pool path
 
 `struct netdev_bpf` carries an `extack` only in its `XDP_SETUP_PROG`
 arm. For `XDP_SETUP_XSK_POOL`, the core (`xp_assign_dev()`) fills in an

@@ -63,7 +63,7 @@ to the device maximum while a program is attached. From then on every
 ## The fix
 
 Run the check only when something is being installed. See
-[test-6.12/fix-6.12.diff](../test-6.12/fix-6.12.diff). With a module built from v6.12.117
+[repro/debian-6.12/fix-6.12.diff](../repro/debian-6.12/fix-6.12.diff). With a module built from v6.12.117
 plus that diff:
 
 - netlink removal at MTU 4000 succeeds;

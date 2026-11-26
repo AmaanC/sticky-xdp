@@ -34,6 +34,10 @@ XDP limit while a program is attached, and the GQI receive path runs
 the program only on frames that fit one buffer, so larger frames would
 reach the stack without it. That is a separate problem.
 
+A removal can also still fail if gve cannot rebuild its rings in
+gve_set_xdp(); that takes an allocation or device failure, not a
+configuration change, and is not addressed here.
+
 Both were found with the help of an AI coding assistant, used
 interactively to read the driver and the XDP core, write the
 reproducers and run the tests; details are in each patch.

@@ -1,8 +1,13 @@
 # sticky-xdp: an XDP program that cannot be removed from gve
 
-On the Linux `gve` driver (the Google Compute Engine virtual NIC, gVNIC), an
-XDP program cannot be removed once the MTU has been raised past the driver's
-XDP limit. This repository holds a reproducer, the fix, and the logs.
+On the Linux `gve` driver (the Google Cloud virtual NIC, gVNIC), an XDP
+program cannot be removed once the MTU has been raised past the driver's XDP
+limit. This repository holds a reproducer, the fix, and the logs.
+
+Contents: [1. Reproduce](#1-reproduce) ·
+[2. Upstream status](#2-upstream-status) ·
+[3. The bug and the fix, in short](#3-the-bug-and-the-fix-in-short) ·
+[4. What's here](#4-whats-here) · [5. Details](#5-details)
 
 ## 1. Reproduce
 
@@ -34,7 +39,7 @@ gcloud compute ssh sticky-xdp-vm --project=$P --zone=us-central1-a
 ```sh
 sudo apt-get install -y git gcc ethtool iproute2
 git clone https://github.com/AmaanC/sticky-xdp && cd sticky-xdp
-sudo ./reproduce.sh ens4
+sudo repro/reproduce.sh ens4
 ```
 
 `ens4` is the gVNIC's interface name on a Debian GCE image (`ip -br link`
@@ -101,8 +106,9 @@ instructions written out in `xdp-hold.c`.
 |---|---|
 | Series | `[PATCH net 0/2] gve: fix XDP program and XSK pool removal after a config change`, in [`patches/`](patches/) |
 | State | **Not yet sent to netdev.** This line will carry the list link once it is |
-| Base | netdev/net `ef3e21c61baa` (7.4.0-rc3) |
+| Base | netdev/net `ef3e21c61baa74e39a49b75318bd4541562ec43f` (builds as 7.4.0-rc3); both patches apply with `git am`, no fuzz |
 | Fixes | Patch 1: two commits from v6.4. Patch 2: one commit from v6.19. Both are marked for stable |
+| Check the files | `sha256sum -c patches/SHA256SUMS` |
 
 ## 3. The bug and the fix, in short
 
@@ -127,94 +133,97 @@ nothing listed as attached.
 on removal; installing at an unsupported MTU is still refused. Patch 2/2
 fixes a second problem in the same function: on the AF_XDP path the driver
 passed an error-message pointer that is not valid there, which is a stray
-write on kernels built without stack zeroing ([patch2/](patch2/)).
+write on kernels built without stack zeroing
+([docs/patch-2-extack.md](docs/patch-2-extack.md)).
 
 ## 4. What's here
 
 ```
 .
 ├── README.md
-├── reproduce.sh                              the reproducer for patch 1/2: run this
-├── xdp-hold.c                                its helper: loads the test program, holds a bpf_link, reads the counter
-├── patches/                                  the series as prepared for netdev
-│   ├── 0000-cover-letter.patch               [PATCH net 0/2]
-│   ├── 0001-gve-do-not-verify-...-on-program-r.patch   the fix for the bug above
-│   ├── 0002-gve-do-not-pass-extack-...-XSK-pool-.patch  a second fix in the same function
-│   ├── README.md                             base commit and how the patches were verified
-│   └── SHA256SUMS                            sha256sum -c patches/SHA256SUMS
-├── results/                                  output of real runs, unmodified and patched kernels
-│   ├── patch2-after-7.4.0-rc3.txt
-│   ├── patch2-before-7.4.0-rc3.txt
-│   ├── patched-6.12.117.txt
-│   ├── patched-net-7.4.0-rc3.txt
-│   ├── pool-patched-net-7.4.0-rc3.txt
-│   ├── pool-queues-patched-net-7.4.0-rc3.txt
-│   ├── pool-queues-stock-net-7.4.0-rc3.txt
-│   ├── pool-stock-net-7.4.0-rc3.txt
-│   ├── stock-6.12.117.txt
-│   ├── stock-net-7.4.0-rc3.txt
-│   └── warn-6.12.117.txt
+├── repro/                          everything you can run
+│   ├── reproduce.sh                the reproducer for patch 1: start here
+│   ├── xdp-hold.c                  its helper: loads the test program, holds a bpf_link
+│   ├── xsk/                        tests that use an AF_XDP socket ("XSK" in the kernel)
+│   │   ├── xsk_trigger.c           binds one zero-copy AF_XDP socket, then closes it
+│   │   ├── pool-after-mtu-raise.sh     patch 1: close the socket after an MTU raise
+│   │   └── pool-after-queue-raise.sh   patch 1: close it after a queue count raise
+│   └── debian-6.12/                the fix adapted to Debian 13's 6.12 kernel
+│       ├── fix-6.12.diff
+│       └── reload-gve.sh           swaps the gve module without losing the VM
+├── patches/                        the series as prepared for netdev
+│   ├── 0000-cover-letter.patch
+│   ├── 0001-gve-do-not-verify-the-XDP-configuration-on-program-r.patch
+│   ├── 0002-gve-do-not-pass-extack-to-the-XDP-check-on-XSK-pool-.patch
+│   └── SHA256SUMS
+├── results/                        output of real runs (11 logs)
+│   ├── stock-*.txt, patched-*.txt  repro/reproduce.sh, unmodified and fixed kernels
+│   ├── warn-6.12.117.txt           the kernel WARNING
+│   ├── pool-*.txt                  the two repro/xsk/pool-*.sh tests
+│   └── patch2-*.txt                xsk_trigger on the two patch 2 test kernels
 ├── docs/
-│   └── findings.md                           root cause in code, what was observed, what was not tested
-├── patch2/                                   tests for patch 2/2 and for the AF_XDP pool half of 1/2
-│   ├── README.md                             why the patch 2 bug is latent and how to make it show
-│   ├── test-pool-disable.sh                  pool disable after an MTU raise
-│   ├── test-pool-queues.sh                   pool disable after a queue count raise
-│   └── xsk_trigger.c                         binds one zero-copy AF_XDP socket
-├── test-6.12/                                the fix adapted to Debian 13's 6.12 kernel
-│   ├── README.md                             how to build it as a module
-│   ├── fix-6.12.diff
-│   └── reload-gve.sh                         swaps the gve module without losing the VM
-├── LICENSE                                   GPL-2.0, as the driver
-└── .gitignore                                names of the two helper binaries the scripts build
+│   ├── patch-1-findings.md         root cause in code, what was observed, what was not tested
+│   ├── patch-2-extack.md           why the patch 2 bug is usually invisible, and how to make it show
+│   └── debian-6.12.md              building and loading the fix as a module on Debian 13
+├── LICENSE                         GPL-2.0, as the driver
+└── .gitignore                      names of the two helper programs the scripts compile
 ```
+
+**What `repro/xsk/` is.** XSK is the kernel's short name for an AF_XDP socket,
+a way for a program to receive packets straight from a NIC queue. In
+zero-copy mode the driver registers the socket's memory (a "pool") on a
+queue when the socket is bound, and must unregister it when the socket is
+closed. The unregister step goes through the same check as program removal,
+so it has the same bug. The two `pool-*.sh` scripts show that, and
+`xsk_trigger` on its own is the trigger for patch 2.
 
 ## 5. Details
 
-Root cause in code, what was observed and what was not tested:
-[docs/findings.md](docs/findings.md).
+### Tested on
+
+| What | Kernel | Unmodified | With the fix |
+|---|---|---|---|
+| `repro/reproduce.sh` | netdev/net `ef3e21c61baa` (7.4.0-rc3) | [`BUG PRESENT`](results/stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/patched-net-7.4.0-rc3.txt) |
+| `repro/reproduce.sh` | 6.12.117 (Debian 13) | [`BUG PRESENT`](results/stock-6.12.117.txt), [the WARNING](results/warn-6.12.117.txt) | [`BUG NOT PRESENT`](results/patched-6.12.117.txt) |
+| `repro/xsk/pool-after-mtu-raise.sh` | net, 7.4.0-rc3 | [`BUG PRESENT`](results/pool-stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/pool-patched-net-7.4.0-rc3.txt) |
+| `repro/xsk/pool-after-queue-raise.sh` | net, 7.4.0-rc3 | [`BUG PRESENT`](results/pool-queues-stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/pool-queues-patched-net-7.4.0-rc3.txt) |
+| `repro/xsk/xsk_trigger` (patch 2) | net, 7.4.0-rc3, pattern stack init | [general protection fault](results/patch2-before-7.4.0-rc3.txt) | [bind refused, no fault](results/patch2-after-7.4.0-rc3.txt) |
+
+All runs were on GCE n2-standard-4 VMs with a gVNIC in GQI-QPL mode. The
+other queue format with XDP support, DQO-RDA, shares the code but was not
+run.
+
+- On net, "with the fix" is a full kernel with both patches. On 6.12 it is
+  the Debian source of the same version plus
+  [`fix-6.12.diff`](repro/debian-6.12/fix-6.12.diff), built as a module
+  ([how](docs/debian-6.12.md)).
+- The two pool tests need a network MTU between 2033 and 3826, because gve
+  only enables a zero-copy pool when one socket buffer holds the device's
+  maximum MTU. They ran on a second VM on an MTU 3000 network.
+- Patch 2 was tested on two kernels built with
+  `CONFIG_INIT_STACK_ALL_PATTERN`, which makes the stray pointer the same
+  on every run ([details](docs/patch-2-extack.md)).
+- The kernel selftest `drivers/net/queues.py` passes with the series
+  applied. `drivers/net/xdp.py` was not run; it needs a second host.
+
+### Not tested
+
+The device unregister path, the DQO-RDA format, and pool disable after an
+HW-GRO, header split or RX buffer size change were read in the source only.
+More in [docs/patch-1-findings.md](docs/patch-1-findings.md).
 
 ### Fixed values in the script
 
-| Value | Where | Why |
+| Value | Name in `repro/reproduce.sh` | Why |
 |---|---|---|
-| `1460` | `reproduce.sh`, `LOW_MTU` | An MTU where gve accepts XDP. It is the default MTU of a GCE VPC network; any value up to 2032 would do. |
-| `2032` | `reproduce.sh`, `XDP_MTU_LIMIT` | The largest MTU gve allows with XDP on GQI-QPL: `GVE_DEFAULT_RX_BUFFER_SIZE` (2048) minus the Ethernet header (14) minus `GVE_RX_PAD` (2). Used only to refuse to run when the device maximum is not above it. |
-| device max MTU | `reproduce.sh`, `HIGH_MTU`, read from `ip -d link` (`maxmtu`) | The MTU the test raises to. Not fixed: on GCE it equals the VPC network MTU (4000 on the test VM). |
-| RX = TX = max/2 queues | `reproduce.sh`, `WANT_Q` | gve accepts XDP only when RX and TX queue counts are equal and at most half the maximum, because it adds one XDP TX queue per RX queue. |
-| `/sys/fs/bpf/gve-xdp-repro` | `reproduce.sh`, `PIN_DIR` | Where the test program and its counter map are pinned so that `ip` and `xdp-hold` can share them. Removed on exit. |
-| `169.254.169.254:80` | `reproduce.sh`, `TRAFFIC_ADDR`, `TRAFFIC_PORT` | The GCE metadata server. Five TCP connects to it produce the inbound packets that show whether the program still runs. It exists on every GCE VM and needs no firewall rule. |
-| `XDP_FLAGS_DRV_MODE`, `xdpdrv` | `xdp-hold.c`, `reproduce.sh` | Forces native (driver) XDP so the request reaches `gve_xdp()` and never falls back to generic XDP. |
-| `net/core/dev.c:9839` | `results/`, `docs/findings.md` | Line of the `WARN_ON` in `dev_xdp_detach_link()` in v6.12.117. It differs in other versions; the script matches on the function name. |
-
-### Tested on
-
-| Kernel | VM | Format | Stock | Fixed |
-|---|---|---|---|---|
-| 6.12.117 (Debian 13) | n2-standard-4, gVNIC, MTU 4000 | GQI-QPL | `BUG PRESENT` | `BUG NOT PRESENT` |
-| netdev/net `ef3e21c61baa` (7.4.0-rc3) | n2-standard-4, gVNIC, MTU 4000 | GQI-QPL | `BUG PRESENT` | `BUG NOT PRESENT` |
-
-On 6.12 "fixed" is the Debian source of the same version plus
-[`test-6.12/fix-6.12.diff`](test-6.12/fix-6.12.diff), built as a module. On
-net it is a full kernel with both patches applied. Patch 2/2 was tested
-separately on two pattern-stack-init kernels (fault without it, clean with
-it), see [patch2/](patch2/).
-
-The AF_XDP pool disable half of 1/2 needs a network MTU between 2033 and
-3826, because gve only enables a zero-copy pool when one UMEM frame holds
-the device's maximum MTU. On a second n2-standard-4 VM on an MTU 3000
-network, `sudo patch2/test-pool-disable.sh ens4` gives `BUG PRESENT` on the
-unmodified kernel ([log](results/pool-stock-net-7.4.0-rc3.txt), `Failed to
-disable zero-copy!`) and `BUG NOT PRESENT` with the series
-([log](results/pool-patched-net-7.4.0-rc3.txt)).
-`patch2/test-pool-queues.sh` shows the same without an MTU change: with a
-pool bound and no program attached, raising the queue counts makes the pool
-disable fail on the unmodified kernel
-([log](results/pool-queues-stock-net-7.4.0-rc3.txt)) and not with the series
-([log](results/pool-queues-patched-net-7.4.0-rc3.txt)).
-
-`drivers/net/queues.py` passes with the series applied; `drivers/net/xdp.py`
-has not been run (it needs a second host).
+| `1460` | `LOW_MTU` | An MTU where gve accepts XDP. It is the default MTU of a GCE VPC network; any value up to 2032 would do. |
+| `2032` | `XDP_MTU_LIMIT` | The largest MTU gve allows with XDP on GQI-QPL: `GVE_DEFAULT_RX_BUFFER_SIZE` (2048) minus the Ethernet header (14) minus `GVE_RX_PAD` (2). Used only to refuse to run when the device maximum is not above it. |
+| device max MTU | `HIGH_MTU`, read from `ip -d link` (`maxmtu`) | The MTU the test raises to. Not fixed: on GCE it equals the VPC network MTU (4000 on the test VM). |
+| RX = TX = max/2 queues | `WANT_Q` | gve accepts XDP only when RX and TX queue counts are equal and at most half the maximum, because it adds one XDP TX queue per RX queue. |
+| `/sys/fs/bpf/gve-xdp-repro` | `PIN_DIR` | Where the test program and its counter map are pinned so that `ip` and `xdp-hold` can share them. Removed on exit. |
+| `169.254.169.254:80` | `TRAFFIC_ADDR`, `TRAFFIC_PORT` | The GCE metadata server. Five TCP connects to it produce the inbound packets that show whether the program still runs. It exists on every GCE VM and needs no firewall rule. |
+| `XDP_FLAGS_DRV_MODE`, `xdpdrv` | `xdp-hold.c` | Forces native (driver) XDP so the request reaches `gve_xdp()` and never falls back to generic XDP. |
+| `net/core/dev.c:9839` | `results/`, `docs/` | Line of the `WARN_ON` in `dev_xdp_detach_link()` in v6.12.117. It differs in other versions; the script matches on the function name. |
 
 ## License
 

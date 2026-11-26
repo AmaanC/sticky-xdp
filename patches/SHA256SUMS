@@ -1,3 +1,3 @@
-668d2a15b87349213ac8206ee83eb914a97e1a71c8600cfdb5c589a8934395d9  0000-cover-letter.patch
+acfbe38a7dbb1de3654f5e4aee7129995e87d60c1801fe92de2cd9980c407806  0000-cover-letter.patch
 d3caa7c880516c825c51557bc4da4c21196b5fa49f045a2b1fa27648cb854178  0001-gve-do-not-verify-the-XDP-configuration-on-program-r.patch
 246e63caed35aef120bbd0d4e011128ec3a17102e72fcf093ee2fc06ccb47720  0002-gve-do-not-pass-extack-to-the-XDP-check-on-XSK-pool-.patch

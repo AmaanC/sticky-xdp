@@ -12,7 +12,7 @@
  * set to that value before the socket is closed. That drives the pool
  * *disable* path (XDP_SETUP_XSK_POOL with a NULL pool) in a configuration
  * gve no longer accepts for XDP, which is what patch 1 is about; see
- * test-pool-disable.sh.
+ * pool-after-mtu-raise.sh.
  *
  * gve refuses the bind (gve_verify_xdp_configuration() fails the
  * "2 * tx_queues > max_queues" check at the default queue count), so
@@ -23,7 +23,7 @@
  * the write, so nothing is observable. On a kernel built with
  * CONFIG_INIT_STACK_NONE the pointer is leftover stack, and the write
  * (an snprintf into ->_msg_buf for the mtu/buf-len checks) lands at a
- * stray address. patch2/README.md describes a deterministic test kernel.
+ * stray address. docs/patch-2-extack.md describes a deterministic test kernel.
  *
  * Build: gcc -O2 -Wall -o xsk_trigger xsk_trigger.c
  */

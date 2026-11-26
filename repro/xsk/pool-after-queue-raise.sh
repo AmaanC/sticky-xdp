@@ -1,19 +1,21 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0
 #
-# test-pool-disable.sh - does gve refuse to disable an AF_XDP zero-copy
-# pool after the MTU was raised past the XDP limit? (the pool half of
-# patch 1)
+# pool-after-queue-raise.sh - does gve refuse to disable an AF_XDP zero-copy
+# pool after the queue counts were changed? No XDP program is attached
+# and the MTU is not raised, so this shows that the pool half of patch 1
+# does not depend on the MTU.
 #
-# Enables a zero-copy pool on RX queue 0 at MTU 1460, raises the MTU to
-# the device maximum, closes the socket, and looks for the core's
+# Enables a zero-copy pool on RX queue 0 at half the maximum queue count
+# and MTU 1460, sets RX and TX queues to the maximum (gve allows that when
+# no program is attached), closes the socket, and looks for the core's
 # "Failed to disable zero-copy!" warning.
 #
 #   BUG PRESENT      (exit 1)  the warning appeared
-#   BUG NOT PRESENT  (exit 0)  pool enabled, MTU raised, socket closed, no warning
+#   BUG NOT PRESENT  (exit 0)  pool enabled, queue counts raised, socket closed, no warning
 #   CANNOT TEST      (exit 2)  with the reason
 #
-# usage: sudo patch2/test-pool-disable.sh <ifname>
+# usage: sudo repro/xsk/pool-after-queue-raise.sh <ifname>
 #
 # Changes, and puts back on exit: the MTU and the RX/TX queue counts.
 # On a kernel with the bug the driver is left with a stale pool on queue
@@ -64,9 +66,10 @@ ip link set dev "$IF" mtu "$LOW_MTU" || cannot "could not set MTU $LOW_MTU"
 before=$(dmesg | grep -c 'Failed to disable zero-copy')
 
 echo
-echo "== Test: enable a zero-copy pool at MTU $LOW_MTU, raise MTU to $HIGH_MTU, close the socket"
-echo "  \$ xsk_trigger $IF $QUEUE $HIGH_MTU"
-"$HERE/xsk_trigger" "$IF" "$QUEUE" "$HIGH_MTU" | sed 's/^/    /'
+echo "== Test: enable a zero-copy pool at rx $WANT_Q tx $WANT_Q, set queues to rx $MAX_Q tx $MAX_Q, close the socket"
+QCMD="ethtool -L $IF rx $MAX_Q tx $MAX_Q"
+echo "  \$ xsk_trigger $IF $QUEUE 0 '$QCMD'"
+"$HERE/xsk_trigger" "$IF" "$QUEUE" 0 "$QCMD" 2>&1 | sed 's/^/    /'
 rc=${PIPESTATUS[0]}
 sleep 2		# the pool is released from a workqueue after close()
 after=$(dmesg | grep -c 'Failed to disable zero-copy')
@@ -79,13 +82,14 @@ echo "== Result"
 case $rc in
 0) ;;
 4) cannot "the zero-copy bind was refused, so no pool was enabled" ;;
+3) cannot "the queue count change was refused while the pool was bound" ;;
 *) cannot "xsk_trigger failed (exit $rc)" ;;
 esac
 if [ "$new" -gt 0 ]; then
-	echo "  pool disable : BUG: the driver refused to disable the pool at MTU $HIGH_MTU"
+	echo "  pool disable : BUG: the driver refused to disable the pool at rx $MAX_Q tx $MAX_Q"
 	echo "BUG PRESENT"
 	exit 1
 fi
-echo "  pool disable : ok: pool disabled at MTU $HIGH_MTU, no warning"
+echo "  pool disable : ok: pool disabled at rx $MAX_Q tx $MAX_Q, no warning"
 echo "BUG NOT PRESENT"
 exit 0
