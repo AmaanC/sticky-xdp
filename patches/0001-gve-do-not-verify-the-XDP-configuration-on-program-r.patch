@@ -40,7 +40,9 @@ at the Link below runs both. With this patch applied to the same tree,
 both removals succeed, there is no warning, the program stops processing
 packets, and a new attach at MTU 4000 is still refused. The same was
 seen on 6.12.117. gve_xdp() and the check are shared by the two queue
-formats that support XDP, GQI-QPL and DQO-RDA; only GQI-QPL was run.
+formats that support XDP. On DQO-RDA (c3-standard-4, HW-GRO off, 2K RX
+buffers) the unmodified kernel fails in the same way and the patched
+kernel does not.
 drivers/net/queues.py passes with the series applied; drivers/net/xdp.py
 was not run, it needs a second host.
 

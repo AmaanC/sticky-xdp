@@ -104,7 +104,7 @@ fi
 # --- test 1: netlink path ----------------------------------------------------
 step "Test 1: attach over netlink at MTU $LOW_MTU, raise MTU to $HIGH_MTU, remove"
 run ip link set dev "$IF" mtu "$LOW_MTU"
-run ip link set dev "$IF" xdpdrv pinned "$PIN_DIR/prog" || cant "attach at MTU $LOW_MTU was refused"
+run ip link set dev "$IF" xdpdrv pinned "$PIN_DIR/prog" || cant "attach at MTU $LOW_MTU was refused (on DQO-RDA, first run: ethtool -K $IF rx-gro-hw off; ethtool -G $IF rx-buf-len 2048)"
 show
 if ! run ip link set dev "$IF" mtu "$HIGH_MTU"; then
 	RESULT_NETLINK="not reproducible: the MTU change is refused while XDP is attached"

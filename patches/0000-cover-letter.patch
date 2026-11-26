@@ -10,8 +10,9 @@ is refused and the core cannot back out: netlink removal fails, and a
 bpf_link release leaves the program running in the driver.
 
 Patch 1 runs the check only on install. It was reproduced and tested on
-gVNIC GQI-QPL (GCE n2-standard-4) on net and on 6.12.117; reproduce.sh
-is at https://github.com/AmaanC/sticky-xdp
+gVNIC in GQI-QPL mode (GCE n2-standard-4) on net and on 6.12.117, and in
+DQO-RDA mode (c3-standard-4) on net; reproduce.sh is at
+https://github.com/AmaanC/sticky-xdp
 
 Patch 2 fixes a separate problem on the line patch 1 moves: the pool
 path passes an extack that is not valid for XDP_SETUP_XSK_POOL. It is

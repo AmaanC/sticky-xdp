@@ -84,7 +84,8 @@ module and reproduced the bug, so the difference is the patch.
 - In this 6.12.117 session: the AF_XDP pool half of the fix and any other
   kernel. Both were tested later on net, after an MTU raise and after a queue
   count raise; see the README's "Tested on" table.
-- The DQO queue formats (gve refuses XDP there on 6.12).
+- In this 6.12.117 session: the DQO queue formats (gve refuses XDP there on
+  6.12). DQO-RDA was run later on net; see the README's "Tested on" table.
 - HW-GRO, header split or RX buffer size as the setting that changed.
 
 ## Notes

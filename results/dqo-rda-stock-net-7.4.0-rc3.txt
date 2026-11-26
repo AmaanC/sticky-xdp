@@ -1,0 +1,43 @@
+# reproduce.sh ens3, 2026-11-26 (GCE c3-standard-4, gVNIC, DQO-RDA "GVE queue format 3")
+# kernel: net ef3e21c61baa, unmodified (7.4.0-rc3+)
+# before the run: ethtool -K ens3 rx-gro-hw off ; ethtool -G ens3 rx-buf-len 2048
+
+== Setup
+  kernel 7.4.0-rc3+, gve srcversion 1986A637F43A7A8D4B5BA2C
+  ens3: mtu 4000 (max 4000), queues rx 4 tx 4 (max 4/4)
+  $ ethtool -L ens3 rx 2 tx 2
+
+== Test 1: attach over netlink at MTU 1460, raise MTU to 4000, remove
+  $ ip link set dev ens3 mtu 1460
+  $ ip link set dev ens3 xdpdrv pinned /sys/fs/bpf/gve-xdp-repro/prog
+    state: mtu 1460 prog/xdp id 69 
+  $ ip link set dev ens3 mtu 4000
+  $ ip link set dev ens3 xdpdrv off
+    Error: gve: XDP is not supported for mtu 4000.
+    state: mtu 4000 prog/xdp id 69 
+  lowering the MTU to get rid of it:
+  $ ip link set dev ens3 mtu 1460
+  $ ip link set dev ens3 xdpdrv off
+    state: mtu 1460 
+
+== Test 2: attach with a bpf_link at MTU 1460, raise MTU to 4000, close the link
+  $ ip link set dev ens3 mtu 1460
+    state: mtu 1460 prog/xdp id 69 
+  $ ip link set dev ens3 mtu 4000
+  closing the link
+    link attached
+    close(link fd) returned 0
+    state: mtu 4000 
+    packets seen by the program after the link was closed: 13  (counter 19 -> 32)
+    new kernel WARNINGs from the XDP link release path: 1
+    [  153.065511] WARNING: net/core/dev.c:10824 at bpf_xdp_link_release+0x194/0x1a0, CPU#0: xdp-hold/1328
+
+== Cleanup
+  flushed the leaked program out of the driver (one program reference stays leaked until reboot)
+    state: mtu 4000 
+
+== Result
+  netlink removal : BUG: removal refused at MTU 4000, program still attached
+  bpf_link close  : BUG: no program listed on ens3, but it processed 13 more packets (leaked in the driver), 1 kernel WARNING(s)
+  control         : skipped (driver needs cleanup first)
+BUG PRESENT

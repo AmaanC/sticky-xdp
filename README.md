@@ -168,9 +168,9 @@ socket is bound, and must release it when the socket is closed.
 
 **Impact.** gve devices that use XDP in the driver, or AF_XDP zero-copy, and
 whose MTU is raised past the XDP limit afterwards. For a pool bound with no
-program attached, raising the queue counts does the same. Reproduced on the
-GQI-QPL queue format (n2-standard-4) on 6.12.117 and on the net tree; the
-other format with XDP support, DQO-RDA, shares the code but was not run. It
+program attached, raising the queue counts does the same. Reproduced on both
+queue formats that support XDP: GQI-QPL (n2-standard-4) on 6.12.117 and on
+the net tree, and DQO-RDA (c3-standard-4) on the net tree. It
 needs `CAP_NET_ADMIN`. The effects are a program that cannot be removed until
 the MTU is lowered, or, with a bpf_link, a program the driver keeps running
 while the kernel lists none.
@@ -203,8 +203,9 @@ are unaffected; on others a refused bind writes through that pointer
 │   ├── 0001-gve-do-not-verify-the-XDP-configuration-on-program-r.patch
 │   ├── 0002-gve-do-not-pass-extack-to-the-XDP-check-on-XSK-pool-.patch
 │   └── SHA256SUMS
-├── results/                        output of real runs (11 logs)
+├── results/                        output of real runs (13 logs)
 │   ├── stock-*.txt, patched-*.txt  reproduce.sh: stock = unmodified kernel, patched = with the fix
+│   ├── dqo-rda-*.txt               the same two runs on the DQO-RDA queue format
 │   ├── warn-6.12.117.txt           the full kernel WARNING
 │   ├── pool-*.txt                  the two pool scripts, four logs
 │   └── patch2-*.txt                xsk_trigger before and after patch 2
@@ -235,11 +236,21 @@ built kernel ([docs/patch-2-extack.md](docs/patch-2-extack.md)).
 |---|---|---|---|
 | `repro/reproduce.sh` | netdev/net `ef3e21c61baa` (7.4.0-rc3) | [`BUG PRESENT`](results/stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/patched-net-7.4.0-rc3.txt) |
 | `repro/reproduce.sh` | 6.12.117 (Debian 13) | [`BUG PRESENT`](results/stock-6.12.117.txt), [WARNING trace](results/warn-6.12.117.txt) from an earlier loader, same call path | [`BUG NOT PRESENT`](results/patched-6.12.117.txt) |
+| `repro/reproduce.sh`, DQO-RDA | net, 7.4.0-rc3 | [`BUG PRESENT`](results/dqo-rda-stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/dqo-rda-patched-net-7.4.0-rc3.txt) |
 | `repro/xsk/pool-after-mtu-raise.sh` | net, 7.4.0-rc3 | [`BUG PRESENT`](results/pool-stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/pool-patched-net-7.4.0-rc3.txt) |
 | `repro/xsk/pool-after-queue-raise.sh` | net, 7.4.0-rc3 | [`BUG PRESENT`](results/pool-queues-stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/pool-queues-patched-net-7.4.0-rc3.txt) |
 | `repro/xsk/xsk_trigger` (patch 2) | net, 7.4.0-rc3, pattern stack init | [general protection fault](results/patch2-before-7.4.0-rc3.txt) | [bind refused, no fault](results/patch2-after-7.4.0-rc3.txt) |
 
-All runs were on GCE n2-standard-4 VMs with a gVNIC in GQI-QPL mode.
+All runs were on GCE n2-standard-4 VMs with a gVNIC in GQI-QPL mode, except
+the DQO-RDA row, which ran on a c3-standard-4 VM on the same MTU 4000
+network.
+
+- On DQO-RDA, gve only allows XDP with HW-GRO off and 2048-byte RX buffers,
+  and a c3 VM boots with neither. Before `repro/reproduce.sh` there, run
+  `sudo ethtool -K ens3 rx-gro-hw off` and
+  `sudo ethtool -G ens3 rx-buf-len 2048` (`ens3` is the gVNIC's name on c3;
+  on n2 it is `ens4`). Both settings reset on reboot. Without them the
+  script stops with `CANNOT TEST`.
 
 - On net, "with the fix" is a full kernel with both patches. On 6.12 it is
   the Debian source of the same version plus
@@ -255,8 +266,8 @@ All runs were on GCE n2-standard-4 VMs with a gVNIC in GQI-QPL mode.
 
 ### Not tested
 
-Read in the source only: the device unregister path, the DQO-RDA format, and
-pool disable after an HW-GRO, header split or RX buffer size change (three
+Read in the source only: the device unregister path, the pool tests on
+DQO-RDA (only `repro/reproduce.sh` was run there), and pool disable after an HW-GRO, header split or RX buffer size change (three
 other settings the same check looks at).
 
 ### More
