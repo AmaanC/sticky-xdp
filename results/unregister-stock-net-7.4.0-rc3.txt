@@ -1,0 +1,92 @@
+# unregister-test.sh ens3, 2026-11-26 (GCE c3-standard-4, gVNIC, DQO-RDA)
+# kernel: net ef3e21c61baa, unmodified (7.4.0-rc3+)
+# left out or changed: the link/ether and altname lines of "ip -d link show"; the home directory is shown as $HOME and the checkout of this repository as $REPO
+
++ uname -r
+7.4.0-rc3+
++ find $HOME -name xdp-hold -type f
++ head -1
++ HOLD=$REPO/xdp-hold
++ [ -n $REPO/xdp-hold ]
++ ethtool -K ens3 rx-gro-hw off
++ ethtool -G ens3 rx-buf-len 2048
++ sleep 3
++ ethtool -L ens3 rx 2 tx 2
++ sleep 3
++ mkdir -p /sys/fs/bpf/unreg
++ $REPO/xdp-hold pin /sys/fs/bpf/unreg/prog /sys/fs/bpf/unreg/count
++ ip link set dev ens3 mtu 1460
++ ip link set dev ens3 xdpdrv pinned /sys/fs/bpf/unreg/prog
++ ip link set dev ens3 mtu 4000
++ ip -d link show dev ens3
+2: ens3: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 4000 xdp qdisc mq state UP mode DEFAULT group default qlen 1000
+    prog/xdp id 68 name xdp_hold_count tag 0a344456f1eddc0c jited load_time 148240316802 created_by_uid 0
++ dmesg -C
++ rmmod gve
++ sleep 3
++ echo === dmesg after rmmod gve ===
+=== dmesg after rmmod gve ===
++ dmesg
+[  148.325550] ------------[ cut here ]------------
+[  148.325557] WARNING: net/core/dev.c:10691 at unregister_netdevice_many_notify+0x9bb/0xa10, CPU#3: rmmod/1199
+[  148.340275] Modules linked in: rapl configfs gve(-) serio_raw
+[  148.346152] CPU: 3 UID: 0 PID: 1199 Comm: rmmod Not tainted 7.4.0-rc3+ #1 PREEMPT(lazy)
+[  148.355739] Hardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 11/06/2026
+[  148.365069] RIP: 0010:unregister_netdevice_many_notify+0x9bb/0xa10
+[  148.372746] Code: fa ff ff 48 8d 3d 05 b4 30 01 ba b8 29 00 00 48 c7 c6 04 9f 99 83 67 48 0f b9 3a e9 05 fb ff ff e8 8a 99 63 ff e9 06 fe ff ff <0f> 0b e9 3c fb ff ff 48 8d 3d f7 b3 30 01 ba 9a 20 00 00 48 c7 c6
+[  148.391631] RSP: 0018:ff79449f416bb910 EFLAGS: 00010282
+[  148.398342] RAX: 00000000ffffffa1 RBX: ff30170180b159c0 RCX: ff3017018168fc00
+[  148.406974] RDX: 0000000000000000 RSI: ff79449f416bb8b0 RDI: ff30170180b15000
+[  148.414224] RBP: ff79449f410fd000 R08: 0000000000000fa0 R09: 0000000000000000
+[  148.422842] R10: 0000000000000000 R11: 0000000000000000 R12: ff79449f416bb940
+[  148.430088] R13: ff30170180b159c0 R14: 0000000000000001 R15: ff30170180b15000
+[  148.438709] FS:  00007fc0f3c6b640(0000) GS:ff30170528043000(0000) knlGS:0000000000000000
+[  148.446911] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[  148.454141] CR2: 00007ff4560c9000 CR3: 0000000194c0d003 CR4: 0000000000371ef0
+[  148.461392] Call Trace:
+[  148.465330]  <TASK>
+[  148.468938]  unregister_netdevice_queue+0xf2/0x120
+[  148.475223]  unregister_netdev+0x1c/0x40
+[  148.479259]  gve_remove+0x2f/0xb0 [gve]
+[  148.484581]  pci_device_remove+0x40/0xa0
+[  148.488618]  device_release_driver_internal+0x16b/0x210
+[  148.495327]  driver_detach+0x48/0x90
+[  148.499015]  bus_remove_driver+0x6d/0x100
+[  148.504512]  pci_unregister_driver+0x2e/0xb0
+[  148.508899]  __do_sys_delete_module+0x1b5/0x320
+[  148.514924]  do_syscall_64+0xc5/0x500
+[  148.518700]  ? _raw_spin_unlock+0xe/0x30
+[  148.524111]  ? list_lru_add+0x98/0x100
+[  148.527974]  ? __memcg_slab_free_hook+0x14f/0x1a0
+[  148.534165]  ? __x64_sys_close+0x3d/0x80
+[  148.538200]  ? kmem_cache_free+0x251/0x3c0
+[  148.543784]  ? __x64_sys_close+0x3d/0x80
+[  148.547828]  ? do_syscall_64+0x103/0x500
+[  148.553236]  ? _raw_spin_unlock+0xe/0x30
+[  148.557271]  ? filemap_map_pages+0x47c/0x810
+[  148.563030]  ? mntput+0x21/0x60
+[  148.566285]  ? path_openat+0x79c/0xa60
+[  148.571532]  ? aa_file_perm+0x18b/0x560
+[  148.575480]  ? do_fault+0x3e3/0x660
+[  148.580455]  ? __handle_mm_fault+0x92c/0xf50
+[  148.584835]  ? rw_verify_area+0x54/0x180
+[  148.590246]  ? lock_vma_under_rcu+0x92/0x160
+[  148.594629]  ? count_memcg_events+0xb4/0x160
+[  148.600388]  ? handle_mm_fault+0x1bb/0x300
+[  148.604596]  ? do_user_addr_fault+0x20b/0x690
+[  148.610443]  ? irqentry_exit+0x48/0x740
+[  148.615783]  ? do_syscall_64+0x35/0x500
+[  148.619741]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  148.626280] RIP: 0033:0x7fc0f351d3d7
+[  148.629973] Code: 73 01 c3 48 8b 0d 39 3a 0d 00 f7 d8 64 89 01 48 83 c8 ff c3 66 2e 0f 1f 84 00 00 00 00 00 0f 1f 44 00 00 b8 b0 00 00 00 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 8b 0d 09 3a 0d 00 f7 d8 64 89 01 48
+[  148.650234] RSP: 002b:00007ffe64444978 EFLAGS: 00000206 ORIG_RAX: 00000000000000b0
+[  148.659303] RAX: ffffffffffffffda RBX: 0000563c12d3e760 RCX: 00007fc0f351d3d7
+[  148.666548] RDX: 0000000000000003 RSI: 0000000000000800 RDI: 0000563c12d3e7c0
+[  148.675167] RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
+[  148.682937] R10: 0000000000000000 R11: 0000000000000206 R12: 0000563c12d3d2a0
+[  148.691556] R13: 00007ffe64444c70 R14: 0000563c12d3e760 R15: 00007ffe64444c78
+[  148.698814]  </TASK>
+[  148.702490] ---[ end trace 0000000000000000 ]---
++ sync
++ sleep 2
++ reboot

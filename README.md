@@ -164,6 +164,7 @@ socket is bound, and must release it when the socket is closed.
 |---|---|
 | A program, with `ip link set dev X xdp off` | Refused with `EOPNOTSUPP` until the MTU is lowered again |
 | A program, by closing its `bpf_link` | The kernel logs a WARNING and forgets the link. `ip link` shows no program, but the driver keeps running it on received packets, and its reference is never dropped |
+| A program, when the device goes away (for example the driver is unloaded) | The kernel logs a WARNING and carries on with the removal |
 | A zero-copy pool, by closing the AF_XDP socket | The kernel logs `Failed to disable zero-copy!` and carries on, although the driver has not released the pool |
 
 **Impact.** gve devices that use XDP in the driver, or AF_XDP zero-copy, and
@@ -191,6 +192,7 @@ are unaffected; on others a refused bind writes through that pointer
 ├── repro/                          scripts and helpers to run on a test VM
 │   ├── reproduce.sh                the reproducer for patch 1: start here
 │   ├── xdp-hold.c                  its helper: loads the test program, holds a bpf_link
+│   ├── unregister-test.sh          patch 1: unload gve with a program attached (cuts the network, reboots)
 │   ├── xsk/                        tests that use an AF_XDP socket
 │   │   ├── xsk_trigger.c           binds one zero-copy AF_XDP socket, then closes it
 │   │   ├── pool-after-mtu-raise.sh     patch 1: close the socket after an MTU raise
@@ -203,10 +205,11 @@ are unaffected; on others a refused bind writes through that pointer
 │   ├── 0001-gve-do-not-verify-the-XDP-configuration-on-program-r.patch
 │   ├── 0002-gve-do-not-pass-extack-to-the-XDP-check-on-XSK-pool-.patch
 │   └── SHA256SUMS
-├── results/                        output of real runs (13 logs)
+├── results/                        output of real runs (15 logs)
 │   ├── stock-*.txt, patched-*.txt  reproduce.sh: stock = unmodified kernel, patched = with the fix
 │   ├── dqo-rda-*.txt               the same two runs on the DQO-RDA queue format
 │   ├── warn-6.12.117.txt           the full kernel WARNING
+│   ├── unregister-*.txt            unregister-test.sh, on DQO-RDA
 │   ├── pool-*.txt                  the two pool scripts, four logs
 │   └── patch2-*.txt                xsk_trigger before and after patch 2
 ├── docs/
@@ -228,6 +231,13 @@ headroom) holds the device's maximum MTU plus the 14-byte Ethernet header.
 `xsk_trigger` on its own is the trigger for patch 2 and needs a specially
 built kernel ([docs/patch-2-extack.md](docs/patch-2-extack.md)).
 
+**Running `repro/unregister-test.sh`.** It unloads the gve driver while a
+program is attached, so the VM loses its network; the script writes
+`~/unreg-<kernel>.log` and reboots. Run `repro/reproduce.sh` once first (it
+builds the helper), then
+`sudo nohup sh repro/unregister-test.sh ens3 >/dev/null 2>&1 &`, and read the
+log when the VM is back.
+
 ## 5. Details
 
 ### Tested on
@@ -237,12 +247,13 @@ built kernel ([docs/patch-2-extack.md](docs/patch-2-extack.md)).
 | `repro/reproduce.sh` | netdev/net `ef3e21c61baa` (7.4.0-rc3) | [`BUG PRESENT`](results/stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/patched-net-7.4.0-rc3.txt) |
 | `repro/reproduce.sh` | 6.12.117 (Debian 13) | [`BUG PRESENT`](results/stock-6.12.117.txt), [WARNING trace](results/warn-6.12.117.txt) from an earlier loader, same call path | [`BUG NOT PRESENT`](results/patched-6.12.117.txt) |
 | `repro/reproduce.sh`, DQO-RDA | net, 7.4.0-rc3 | [`BUG PRESENT`](results/dqo-rda-stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/dqo-rda-patched-net-7.4.0-rc3.txt) |
+| `repro/unregister-test.sh`, DQO-RDA | net, 7.4.0-rc3 | [WARNING](results/unregister-stock-net-7.4.0-rc3.txt) at `net/core/dev.c:10691` | [no warning](results/unregister-patched-net-7.4.0-rc3.txt) |
 | `repro/xsk/pool-after-mtu-raise.sh` | net, 7.4.0-rc3 | [`BUG PRESENT`](results/pool-stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/pool-patched-net-7.4.0-rc3.txt) |
 | `repro/xsk/pool-after-queue-raise.sh` | net, 7.4.0-rc3 | [`BUG PRESENT`](results/pool-queues-stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/pool-queues-patched-net-7.4.0-rc3.txt) |
 | `repro/xsk/xsk_trigger` (patch 2) | net, 7.4.0-rc3, pattern stack init | [general protection fault](results/patch2-before-7.4.0-rc3.txt) | [bind refused, no fault](results/patch2-after-7.4.0-rc3.txt) |
 
 All runs were on GCE n2-standard-4 VMs with a gVNIC in GQI-QPL mode, except
-the DQO-RDA row, which ran on a c3-standard-4 VM on the same MTU 4000
+the two DQO-RDA rows, which ran on a c3-standard-4 VM on the same MTU 4000
 network.
 
 - On DQO-RDA, gve only allows XDP with HW-GRO off and 2048-byte RX buffers,
@@ -266,8 +277,9 @@ network.
 
 ### Not tested
 
-Read in the source only: the device unregister path, the pool tests on
-DQO-RDA (only `repro/reproduce.sh` was run there), and pool disable after an HW-GRO, header split or RX buffer size change (three
+Read in the source only: the pool tests on DQO-RDA (only
+`repro/reproduce.sh` and `repro/unregister-test.sh` were run there), and
+pool disable after an HW-GRO, header split or RX buffer size change (three
 other settings the same check looks at).
 
 ### More

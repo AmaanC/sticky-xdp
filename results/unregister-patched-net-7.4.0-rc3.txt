@@ -1,0 +1,32 @@
+# unregister-test.sh ens3, 2026-11-26 (GCE c3-standard-4, gVNIC, DQO-RDA)
+# kernel: net ef3e21c61baa, both patches (7.4.0-rc3-xdpfix+)
+# left out or changed: the link/ether and altname lines of "ip -d link show"; the home directory is shown as $HOME and the checkout of this repository as $REPO
+
++ uname -r
+7.4.0-rc3-xdpfix+
++ find $HOME -name xdp-hold -type f
++ head -1
++ HOLD=$REPO/xdp-hold
++ [ -n $REPO/xdp-hold ]
++ ethtool -K ens3 rx-gro-hw off
++ ethtool -G ens3 rx-buf-len 2048
++ sleep 3
++ ethtool -L ens3 rx 2 tx 2
++ sleep 3
++ mkdir -p /sys/fs/bpf/unreg
++ $REPO/xdp-hold pin /sys/fs/bpf/unreg/prog /sys/fs/bpf/unreg/count
++ ip link set dev ens3 mtu 1460
++ ip link set dev ens3 xdpdrv pinned /sys/fs/bpf/unreg/prog
++ ip link set dev ens3 mtu 4000
++ ip -d link show dev ens3
+2: ens3: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 4000 xdp qdisc mq state UP mode DEFAULT group default qlen 1000
+    prog/xdp id 69 name xdp_hold_count tag 0a344456f1eddc0c jited load_time 1281979380727 created_by_uid 0
++ dmesg -C
++ rmmod gve
++ sleep 3
++ echo === dmesg after rmmod gve ===
+=== dmesg after rmmod gve ===
++ dmesg
++ sync
++ sleep 2
++ reboot

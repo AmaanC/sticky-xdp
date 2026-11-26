@@ -33,16 +33,19 @@ Installing at an unsupported MTU is still refused.
 
 Reproduced on gVNIC in GQI-QPL mode (GCE n2-standard-4) on net at
 commit ef3e21c61baa ("net/tcp-ao: fix reset key lookup for IPv4
-segments on IPv6 listeners") with the equivalent of the commands above,
-on an unmodified kernel and without error injection; the output above is
-from that kernel. The bpf_link case needs a small loader, reproduce.sh
-at the Link below runs both. With this patch applied to the same tree,
-both removals succeed, there is no warning, the program stops processing
-packets, and a new attach at MTU 4000 is still refused. The same was
-seen on 6.12.117. gve_xdp() and the check are shared by the two queue
-formats that support XDP. On DQO-RDA (c3-standard-4, HW-GRO off, 2K RX
-buffers) the unmodified kernel fails in the same way and the patched
-kernel does not.
+segments on IPv6 listeners") with reproduce.sh at the Link below, on an
+unmodified kernel and without error injection; the output above is from
+that kernel. The script runs the equivalent of the commands above with
+its own XDP program, and the bpf_link case with a small loader. With
+this patch applied to the same tree, both removals succeed, there is no
+warning, the program stops processing packets, and a new attach at MTU
+4000 is still refused. The same was seen on 6.12.117. gve_xdp() and the
+check are shared by the two queue formats that support XDP. On DQO-RDA
+(c3-standard-4, HW-GRO off, 2K RX buffers) the unmodified kernel fails
+in the same way and the patched kernel does not. Unloading gve there
+with the program attached at MTU 4000 hits the WARN_ON() in
+dev_xdp_uninstall() on the unmodified kernel and gives no warning with
+this patch.
 drivers/net/queues.py passes with the series applied; drivers/net/xdp.py
 was not run, it needs a second host.
 
