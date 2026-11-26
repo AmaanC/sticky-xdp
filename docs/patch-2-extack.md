@@ -21,11 +21,13 @@ On the mtu / rx-buf-len checks it is worse: `NL_SET_ERR_MSG_FMT_MOD()`
 does an `snprintf(__extack->_msg_buf, ...)`, a buffer write through the
 stray pointer.
 
-Kernels built with stack auto-init (`CONFIG_INIT_STACK_ALL_ZERO`, the
-Debian/Ubuntu default) zero the struct, so `extack` is NULL and the
-write is skipped. The bug is a real stray write only on a kernel built
-with `CONFIG_INIT_STACK_NONE`. This is why the fix is hardening a latent
-defect rather than a live crash on shipped kernels.
+Kernels built with `CONFIG_INIT_STACK_ALL_ZERO` (the Kconfig default
+when the compiler supports it, and what Debian and Ubuntu ship) zero the
+struct, so `extack` is NULL and the write is skipped. On any other
+kernel it is a write through an uninitialised pointer: leftover stack
+with `CONFIG_INIT_STACK_NONE`, a fixed pattern with
+`CONFIG_INIT_STACK_ALL_PATTERN`. So the bug does nothing on the usual
+distribution kernels and is a real stray write on the others.
 
 ## Trigger
 
@@ -34,10 +36,11 @@ At the default queue count on a gVNIC VM (RX 2, TX 2, maximum 2),
 `2 * tx_queues > max_queues`, which calls
 `NL_SET_ERR_MSG_MOD(extack, ...)`. A zero-copy AF_XDP bind reaches it,
 provided the MTU is small enough that the core does not refuse the bind
-first (`xp_assign_dev()` returns `-EINVAL` before calling the driver
-when the MTU does not fit one UMEM frame, so use MTU 1460, not 4000).
+first (on net, `xp_assign_dev()` returned `-EINVAL` before calling the
+driver at MTU 4000, where the MTU does not fit one UMEM frame, so use
+MTU 1460).
 
-`bind()` returns `-EINVAL` on every kernel; that refusal is the path that
+At these queue counts `bind()` returns `-EINVAL` on every kernel; that refusal is the path that
 touches `extack`.
 
 ## Making it deterministic: pattern stack init
@@ -60,15 +63,15 @@ Two such kernels were built from the net tree, each booted once:
 The fault on the first kernel kills the
 trigger while it holds the RTNL lock, so the VM needs a reset afterwards.
 
-## Verified so far
+## Verified
 
-- 2026-11-25, cloud build: patch 1 + 2 build with `W=1`, no new
-  warnings; checkpatch clean.
-- 2026-11-25, disassembly of `gve_xdp()`: patched passes NULL
+- Patch 1 + 2 build with `W=1` (allmodconfig and allyesconfig, gve
+  directory) with no warnings. Logs are not included here.
+- Disassembly of `gve_xdp()`: patched passes NULL
   (`xor %esi,%esi`) to the check on the XSK pool path and the real
   `extack` (`mov 0x18(%rsi)`) only on `XDP_SETUP_PROG`; stock passes the
   stack field on both.
-- 2026-11-26, live on gVNIC GQI-QPL, net `ef3e21c61baa`, pattern stack
+- Live on gVNIC GQI-QPL, net `ef3e21c61baa`, pattern stack
   init: without patch 2 a general protection fault at
   `0xfefefefefefefefe` in `gve_verify_xdp_configuration`; with it a clean
   refusal. Logs in `../results/patch2-*.txt`.

@@ -16,8 +16,8 @@
 # usage: sudo repro/xsk/pool-after-mtu-raise.sh <ifname>
 #
 # Changes, and puts back on exit: the MTU and the RX/TX queue counts.
-# On a kernel with the bug the driver is left with a stale pool on queue
-# 0 until reboot.
+# On a kernel with the bug the driver does not release the pool on queue 0;
+# reboot the VM afterwards.
 
 set -u
 export PATH=$PATH:/sbin:/usr/sbin

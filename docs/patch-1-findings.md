@@ -1,4 +1,7 @@
-# Findings
+# Patch 1/2: first investigation, on Debian's 6.12.117
+
+This is the first investigation of the bug. Later runs on the net tree,
+including the AF_XDP pool tests, are in the [README](../README.md#5-details).
 
 Everything here was observed on one GCE VM (n2-standard-4, Debian 13, kernel
 `6.12.117+deb13-cloud-amd64`, gve 1.0.0, GQI-QPL, max 2 RX / 2 TX queues, VPC
@@ -39,7 +42,8 @@ to the device maximum while a program is attached. From then on every
    `WARNING: CPU: 0 PID: 3668 at net/core/dev.c:9839 bpf_xdp_link_release+0x150/0x160`.
    Line 9839 is `WARN_ON(dev_xdp_install(dev, mode, bpf_op, NULL, 0, NULL));`
    in `dev_xdp_detach_link()`; RAX in the trace is `ffffffa1` (-95,
-   `EOPNOTSUPP`). Afterwards `ip link` and `bpftool net` list no program and no
+   `EOPNOTSUPP`). Afterwards `ip link` and `bpftool net` (checked by hand, the script does not
+   need bpftool) list no program and no
    link exists, but the program's packet counter keeps increasing and
    `ethtool -S` `rx_xdp_pass` keeps growing.
 
@@ -57,8 +61,8 @@ to the device maximum while a program is attached. From then on every
    program from the XDP dispatcher, which holds its own reference
    (`kernel/bpf/dispatcher.c`), and the later attach calls
    `bpf_prog_change_xdp(NULL, new)` because the core thinks nothing was
-   attached. Not confirmed by tracing, and not confirmed that a reboot is the
-   only way to release it.
+   attached. Read from the source, not traced: no later step drops that
+   reference, so in practice the program stays loaded until reboot.
 
 ## The fix
 
@@ -77,17 +81,18 @@ module and reproduced the bug, so the difference is the patch.
 
 - Device unregister with a stuck program (`dev_xdp_uninstall()`, which also
   only `WARN_ON`s). Every driver reload in these tests had nothing attached.
-- The `XDP_SETUP_XSK_POOL` half of the fix (no AF_XDP socket was used).
-- Kernels other than 6.12.117, and the DQO queue formats (gve refuses XDP there
-  on 6.12 anyway).
-- The same sequence with the other conditions the check tests (LRO enabled, or
-  queue counts changed after attach) in place of the MTU.
+- In this 6.12.117 session: the AF_XDP pool half of the fix and any other
+  kernel. Both were tested later on net, after an MTU raise and after a queue
+  count raise; see the README's "Tested on" table.
+- The DQO queue formats (gve refuses XDP there on 6.12).
+- HW-GRO, header split or RX buffer size as the setting that changed.
 
-## Environment notes
+## Notes
 
 - The VM's kernel logs an unrelated WARNING at boot
   (`arch/x86/mm/pat/set_memory.c:665`), so the taint flag alone says nothing.
-- The VPC gateway does not answer ping; the metadata server is used to generate
-  traffic.
-- The trace in `../results/warn-6.12.117.txt` is from an earlier libbpf-based
-  helper (`Comm: loader`); `reproduce.sh` triggers the same WARNING from `xdp-hold`.
+- The trace in `../results/warn-6.12.117.txt` was captured with an earlier
+  loader (`Comm: loader`); `repro/reproduce.sh` triggers the same WARNING on
+  the same call path from `xdp-hold`.
+- `net/core/dev.c:9839` is the line of that `WARN_ON` in v6.12.117. On net at
+  `ef3e21c61baa` it is line 10824. The script matches on the function name.

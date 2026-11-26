@@ -6,7 +6,7 @@
  *
  * No libbpf or libxdp: raw socket + setsockopt + bind only.
  *
- *   xsk_trigger <ifname> [queue_id [mtu_before_close]]
+ *   xsk_trigger <ifname> [queue_id [mtu_before_close [cmd_before_close]]]
  *
  * With mtu_before_close, and when the bind succeeds, the interface MTU is
  * set to that value before the socket is closed. That drives the pool
@@ -14,14 +14,18 @@
  * gve no longer accepts for XDP, which is what patch 1 is about; see
  * pool-after-mtu-raise.sh.
  *
- * gve refuses the bind (gve_verify_xdp_configuration() fails the
- * "2 * tx_queues > max_queues" check at the default queue count), so
- * bind() returns -EINVAL on every kernel. The bug is what happens
+ * With cmd_before_close, that shell command is run instead of the MTU
+ * change (pass 0 as the MTU); pool-after-queue-raise.sh uses it.
+ *
+ * At the default queue counts gve refuses the bind
+ * (gve_verify_xdp_configuration() fails the "2 * tx_queues > max_queues"
+ * check), so bind() returns -EINVAL on every kernel. With rx == tx <=
+ * max/2 the bind succeeds. The bug is what happens
  * *inside* that refusal: NL_SET_ERR_MSG_*(extack, ...) writes through
- * the extack pointer. On a kernel built with stack auto-init (the
- * distro default) that pointer is NULL and the macro's NULL check skips
- * the write, so nothing is observable. On a kernel built with
- * CONFIG_INIT_STACK_NONE the pointer is leftover stack, and the write
+ * the extack pointer. On a kernel built with CONFIG_INIT_STACK_ALL_ZERO
+ * (the distro default) that pointer is NULL and the macro's NULL check
+ * skips the write, so nothing is observable. On any other kernel the
+ * pointer is leftover stack or a fill pattern, and the write
  * (an snprintf into ->_msg_buf for the mtu/buf-len checks) lands at a
  * stray address. docs/patch-2-extack.md describes a deterministic test kernel.
  *

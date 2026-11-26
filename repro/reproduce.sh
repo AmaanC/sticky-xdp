@@ -8,7 +8,8 @@
 #   sudo ./reproduce.sh IFACE [--netlink-only]
 #
 # Exit status: 0 = bug not present, 1 = bug present, 2 = could not test.
-# See ../README.md for what each step shows and for every fixed value used here.
+# See ../README.md for what each step shows and ../docs/reproduce-constants.md
+# for every fixed value used here.
 
 set -u
 export PATH="$PATH:/sbin:/usr/sbin"
@@ -17,7 +18,7 @@ IF="${1:-}"
 NETLINK_ONLY=0
 [ "${2:-}" = "--netlink-only" ] && NETLINK_ONLY=1
 
-# --- fixed values (each one is explained in ../README.md) -------
+# --- fixed values (each one is explained in docs/reproduce-constants.md) -------
 LOW_MTU=1460                        # an MTU at which gve accepts XDP
 XDP_MTU_LIMIT=2032                  # gve GQI-QPL: 2048 - 14 - 2
 PIN_DIR=/sys/fs/bpf/gve-xdp-repro   # where the test program and its counter are pinned
