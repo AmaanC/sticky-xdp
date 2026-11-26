@@ -1,0 +1,61 @@
+[  708.215859] ------------[ cut here ]------------
+[  708.220647] WARNING: CPU: 0 PID: 3668 at net/core/dev.c:9839 bpf_xdp_link_release+0x150/0x160
+[  708.230838] Modules linked in: algif_hash af_alg binfmt_misc nls_ascii nls_cp437 vfat fat intel_rapl_msr intel_rapl_common iosf_mbi crct10dif_pclmul crc32_pclmul ghash_clmulni_intel sha512_ssse3 sha256_ssse3 sha1_ssse3 aesni_intel gf128mul crypto_simd cryptd rapl sg pvpanic_mmio pvpanic evdev button nvme_fabrics efi_pstore configfs nfnetlink vsock_loopback vmw_vsock_virtio_transport_common vmw_vsock_vmci_transport vsock vmw_vmci efivarfs virtio_rng ip_tables x_tables autofs4 sd_mod virtio_scsi scsi_mod crc32c_intel gve serio_raw scsi_common
+[  708.280416] CPU: 0 UID: 0 PID: 3668 Comm: loader Tainted: G        W          6.12.117+deb13-cloud-amd64 #1  Debian 6.12.117-1
+[  708.293316] Tainted: [W]=WARN
+[  708.297775] Hardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 11/06/2026
+[  708.307149] RIP: 0010:bpf_xdp_link_release+0x150/0x160
+[  708.313829] Code: c6 47 6b ff 0f 0b e9 fe fe ff ff 48 3b 9d 60 09 00 00 75 c0 48 8b 45 08 41 bc 01 00 00 00 48 8b 90 58 02 00 00 e9 3c ff ff ff <0f> 0b e9 50 ff ff ff 66 0f 1f 84 00 00 00 00 00 90 90 90 90 90 90
+[  708.332768] RSP: 0018:ffffcce8819dbae0 EFLAGS: 00010282
+[  708.339525] RAX: 00000000ffffffa1 RBX: ffff88e745496300 RCX: 0000000000000000
+[  708.348224] RDX: 0000000000000000 RSI: ffff88ea6fc21780 RDI: ffff88ea6fc21780
+[  708.356928] RBP: ffff88e741107000 R08: 0000000000000000 R09: ffffcce8819db740
+[  708.364209] R10: ffffffffb68b4068 R11: 0000000000000003 R12: 0000000000000001
+[  708.371577] R13: ffff88e7411a76a0 R14: ffff88e7efb03840 R15: 0000000000000000
+[  708.378876] FS:  00007f8f2d2b2740(0000) GS:ffff88ea6fc00000(0000) knlGS:0000000000000000
+[  708.388489] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[  708.395790] CR2: 000055b9fbe3fcc0 CR3: 00000001a0698003 CR4: 00000000003706f0
+[  708.404480] Call Trace:
+[  708.408419]  <TASK>
+[  708.410644]  bpf_link_free+0x57/0xf0
+[  708.415855]  bpf_link_release+0x18/0x20
+[  708.421156]  __fput+0xe3/0x2b0
+[  708.425732]  __x64_sys_close+0x3c/0x80
+[  708.431009]  do_syscall_64+0x87/0x180
+[  708.434821]  ? _raw_spin_unlock_irq+0xe/0x40
+[  708.440647]  ? __rseq_handle_notify_resume+0xa2/0x490
+[  708.445889]  ? _copy_to_user+0x36/0x50
+[  708.451164]  ? copy_siginfo_to_user+0x49/0x60
+[  708.455686]  ? restore_fpregs_from_fpstate+0x3c/0xa0
+[  708.460797]  ? switch_fpu_return+0x4e/0xd0
+[  708.466437]  ? arch_exit_to_user_mode_prepare.isra.0+0x75/0xa0
+[  708.473774]  ? syscall_exit_to_user_mode+0x37/0x1b0
+[  708.478813]  ? do_syscall_64+0x93/0x180
+[  708.482797]  ? __folio_mark_dirty+0x1a6/0x2a0
+[  708.487299]  ? __mark_inode_dirty+0x87/0x350
+[  708.491719]  ? _raw_spin_unlock+0xe/0x30
+[  708.495810]  ? __block_commit_write+0x49/0xa0
+[  708.500310]  ? block_write_end+0x3b/0x80
+[  708.505742]  ? ext4_da_write_end+0x89/0x390
+[  708.511429]  ? ext4_da_write_end+0xa7/0x390
+[  708.515784]  ? generic_perform_write+0x17a/0x290
+[  708.522139]  ? generic_perform_write+0x191/0x290
+[  708.526928]  ? vfs_write+0x313/0x440
+[  708.532024]  ? vfs_write+0x313/0x440
+[  708.535811]  ? arch_exit_to_user_mode_prepare.isra.0+0x16/0xa0
+[  708.543176]  ? syscall_exit_to_user_mode+0x37/0x1b0
+[  708.548305]  ? do_syscall_64+0x93/0x180
+[  708.552477]  ? do_syscall_64+0x93/0x180
+[  708.557839]  ? clear_bhb_loop+0x60/0xb0
+[  708.561822]  ? clear_bhb_loop+0x60/0xb0
+[  708.567221]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  708.573805] RIP: 0033:0x7f8f2d44e3a7
+[  708.577534] Code: 48 89 fa 4c 89 df e8 78 b3 00 00 8b 93 08 03 00 00 59 5e 48 83 f8 fc 74 1a 5b c3 0f 1f 84 00 00 00 00 00 48 8b 44 24 10 0f 05 <5b> c3 0f 1f 80 00 00 00 00 83 e2 39 83 fa 08 75 de e8 23 ff ff ff
+[  708.597859] RSP: 002b:00007ffc5529c8d0 EFLAGS: 00000202 ORIG_RAX: 0000000000000003
+[  708.605595] RAX: ffffffffffffffda RBX: 00007f8f2d2b2740 RCX: 00007f8f2d44e3a7
+[  708.614272] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000006
+[  708.621562] RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
+[  708.628838] R10: 0000000000000000 R11: 0000000000000202 R12: 0000000000000006
+[  708.636130] R13: 00007ffc5529cb48 R14: 0000562eb9acd6a0 R15: 00007f8f2d5a56a8
+[  708.643412]  </TASK>
+[  708.647108] ---[ end trace 0000000000000000 ]---

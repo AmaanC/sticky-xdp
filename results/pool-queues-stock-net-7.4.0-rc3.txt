@@ -1,0 +1,24 @@
+# patch2/test-pool-queues.sh ens4, 2026-11-26
+# GCE n2-standard-4, gVNIC GQI-QPL, network MTU 3000
+# net ef3e21c61baa, unmodified
+== Setup
+  kernel 7.4.0-rc3+, gve srcversion 1986A637F43A7A8D4B5BA2C
+  ens4: mtu 3000 (max 3000), queues rx 2 tx 2 (max 2)
+  $ ethtool -L ens4 rx 1 tx 1
+  $ ip link set dev ens4 mtu 1460
+
+== Test: enable a zero-copy pool at rx 1 tx 1, set queues to rx 2 tx 2, close the socket
+  $ xsk_trigger ens4 0 0 'ethtool -L ens4 rx 2 tx 2'
+    binding zero-copy AF_XDP socket to ens4 queue 0 ...
+    bind succeeded: zero-copy pool enabled on queue 0
+    running: ethtool -L ens4 rx 2 tx 2
+    closing the socket
+    new 'Failed to disable zero-copy!' warnings: 1
+    [   62.363416] Failed to disable zero-copy!
+    [   62.363419] WARNING: net/xdp/xsk_buff_pool.c:160 at xp_disable_drv_zc+0xa7/0xd0, CPU#0: kworker/0:0/10
+    [   62.404998] Modules linked in: rapl configfs sd_mod gve virtio_scsi scsi_mod serio_raw scsi_common
+    [   62.415460] CPU: 0 UID: 0 PID: 10 Comm: kworker/0:0 Not tainted 7.4.0-rc3+ #1 PREEMPT(lazy)
+
+== Result
+  pool disable : BUG: the driver refused to disable the pool at rx 2 tx 2
+BUG PRESENT

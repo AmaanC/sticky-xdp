@@ -1,0 +1,19 @@
+# patch2/test-pool-disable.sh ens4, 2026-11-26
+# GCE n2-standard-4, gVNIC GQI-QPL, network MTU 3000
+# net ef3e21c61baa + both patches
+== Setup
+  kernel 7.4.0-rc3-xdpfix+, gve srcversion 905328ADF5D9472C1342AB9
+  ens4: mtu 3000 (max 3000), queues rx 2 tx 2 (max 2)
+  $ ethtool -L ens4 rx 1 tx 1
+  $ ip link set dev ens4 mtu 1460
+
+== Test: enable a zero-copy pool at MTU 1460, raise MTU to 3000, close the socket
+  $ xsk_trigger ens4 0 3000
+    binding zero-copy AF_XDP socket to ens4 queue 0 ...
+    bind succeeded: zero-copy pool enabled on queue 0
+    mtu set to 3000, closing the socket
+    new 'Failed to disable zero-copy!' warnings: 0
+
+== Result
+  pool disable : ok: pool disabled at MTU 3000, no warning
+BUG NOT PRESENT

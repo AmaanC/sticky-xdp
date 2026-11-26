@@ -1,0 +1,40 @@
+# patch2/test-pool-disable.sh ens4, 2026-11-26
+# GCE n2-standard-4, gVNIC GQI-QPL, network MTU 3000
+# net ef3e21c61baa, unmodified
+== Setup
+  kernel 7.4.0-rc3+, gve srcversion 1986A637F43A7A8D4B5BA2C
+  ens4: mtu 3000 (max 3000), queues rx 2 tx 2 (max 2)
+  $ ethtool -L ens4 rx 1 tx 1
+  $ ip link set dev ens4 mtu 1460
+
+== Test: enable a zero-copy pool at MTU 1460, raise MTU to 3000, close the socket
+  $ xsk_trigger ens4 0 3000
+    binding zero-copy AF_XDP socket to ens4 queue 0 ...
+    bind succeeded: zero-copy pool enabled on queue 0
+    mtu set to 3000, closing the socket
+    new 'Failed to disable zero-copy!' warnings: 1
+
+== Result
+  pool disable : BUG: the driver refused to disable the pool at MTU 3000
+BUG PRESENT
+
+# dmesg
+[   37.305044] gve 0000:00:04.0 ens4: Device link is up.
+[   37.347852] ------------[ cut here ]------------
+[   37.347862] Failed to disable zero-copy!
+[   37.347866] WARNING: net/xdp/xsk_buff_pool.c:160 at xp_disable_drv_zc+0xa7/0xd0, CPU#3: kworker/3:1/64
+[   37.366112] Modules linked in: rapl configfs sd_mod gve virtio_scsi scsi_mod serio_raw scsi_common
+[   37.375222] CPU: 3 UID: 0 PID: 64 Comm: kworker/3:1 Not tainted 7.4.0-rc3+ #1 PREEMPT(lazy)
+[   37.385156] Hardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 11/06/2026
+[   37.394511] Workqueue: events_freezable xp_release_deferred
+[   37.401573] RIP: 0010:xp_disable_drv_zc+0xa7/0xd0
+[   37.434848] RAX: 00000000ffffffa1 RBX: ffff8b3ec0f2ee00 RCX: ffff8b3ec005b8d0
+[   37.502233] Call Trace:
+[   37.506203]  <TASK>
+[   37.509823]  __xp_clear_dev+0x29/0xb0
+[   37.514990]  xp_clear_dev+0x34/0x70
+[   37.519986]  xp_release_deferred+0x1f/0xa0
+[   37.525595]  process_one_work+0x1cb/0x3a0
+[   37.531128]  worker_thread+0x1af/0x320
+[   37.542143]  kthread+0xe9/0x120
+# RAX 0xffffffa1 = -95 = -EOPNOTSUPP, the driver's answer to the disable.

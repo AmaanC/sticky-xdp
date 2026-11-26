@@ -1,0 +1,53 @@
+From 8ccad9e110e218714c09d39b19b6358e0355e7b9 Mon Sep 17 00:00:00 2001
+From: Amaan Cheval <amaan.cheval@gmail.com>
+Date: Wed, 25 Nov 2026 15:11:20 +0000
+Subject: [PATCH net 0/2] gve: fix XDP program and XSK pool removal after a config change
+
+gve checks that the device configuration supports XDP on every ndo_bpf
+call, including the ones that remove a program or disable an AF_XDP
+zero-copy pool. Once the MTU has been raised past the XDP limit, removal
+is refused and the core cannot back out: netlink removal fails, and a
+bpf_link release leaves the program running in the driver.
+
+Patch 1 runs the check only on install. It was reproduced and tested on
+gVNIC GQI-QPL (GCE n2-standard-4) on net and on 6.12.117; reproduce.sh
+is at https://github.com/AmaanC/sticky-xdp
+
+Patch 2 fixes a separate problem on the line patch 1 moves: the pool
+path passes an extack that is not valid for XDP_SETUP_XSK_POOL. It is
+latent with CONFIG_INIT_STACK_ALL_ZERO and was reproduced on a kernel
+built with CONFIG_INIT_STACK_ALL_PATTERN.
+
+Other drivers avoid the first problem by running their checks only
+when a program is installed (mlx5, ice, veth), and by refusing an MTU
+change that an attached program cannot handle (those three, and i40e,
+ixgbe, igc). gve already refuses HW-GRO, header split and RX buffer
+size changes, and queue count changes that XDP cannot use, while a
+program is attached, but not an MTU change, and those guards do not
+cover a zero-copy pool that was enabled without a program: raising the
+queue counts then makes the pool disable fail in the same way. This
+series makes gve run its check only on install, so that removal is not
+refused whichever setting changed.
+
+Not changed by this series: gve still lets the MTU be raised past the
+XDP limit while a program is attached, and the GQI receive path runs
+the program only on frames that fit one buffer, so larger frames would
+reach the stack without it. That is a separate problem and a follow-up
+is in preparation.
+
+Both were found with the help of an AI coding assistant, used
+interactively to read the driver and the XDP core, write the
+reproducers and run the tests; details are in each patch.
+
+Amaan Cheval (2):
+  gve: do not verify the XDP configuration on program removal
+  gve: do not pass extack to the XDP check on XSK pool setup
+
+ drivers/net/ethernet/google/gve/gve_main.c | 23 ++++++++++++++++------
+ 1 file changed, 17 insertions(+), 6 deletions(-)
+
+
+base-commit: ef3e21c61baa74e39a49b75318bd4541562ec43f
+-- 
+2.43.0
+

@@ -1,0 +1,33 @@
+diff --git a/drivers/net/ethernet/google/gve/gve_main.c b/drivers/net/ethernet/google/gve/gve_main.c
+index 974b493..1c99265 100644
+--- a/drivers/net/ethernet/google/gve/gve_main.c
++++ b/drivers/net/ethernet/google/gve/gve_main.c
+@@ -1770,17 +1770,22 @@ static int gve_xdp(struct net_device *dev, struct netdev_bpf *xdp)
+ 	struct gve_priv *priv = netdev_priv(dev);
+ 	int err;
+ 
+-	err = verify_xdp_configuration(dev);
+-	if (err)
+-		return err;
+ 	switch (xdp->command) {
+ 	case XDP_SETUP_PROG:
++		if (xdp->prog) {
++			err = verify_xdp_configuration(dev);
++			if (err)
++				return err;
++		}
+ 		return gve_set_xdp(priv, xdp->prog, xdp->extack);
+ 	case XDP_SETUP_XSK_POOL:
+-		if (xdp->xsk.pool)
+-			return gve_xsk_pool_enable(dev, xdp->xsk.pool, xdp->xsk.queue_id);
+-		else
++		if (!xdp->xsk.pool)
+ 			return gve_xsk_pool_disable(dev, xdp->xsk.queue_id);
++
++		err = verify_xdp_configuration(dev);
++		if (err)
++			return err;
++		return gve_xsk_pool_enable(dev, xdp->xsk.pool, xdp->xsk.queue_id);
+ 	default:
+ 		return -EINVAL;
+ 	}

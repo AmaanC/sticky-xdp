@@ -1,0 +1,40 @@
+
+== Setup
+  kernel 6.12.117+deb13-cloud-amd64, gve srcversion 284752EFC4FD9DF5FB4B969
+  ens4: mtu 4000 (max 4000), queues rx 2 tx 2 (max 2/2)
+  $ ethtool -L ens4 rx 1 tx 1
+
+== Test 1: attach over netlink at MTU 1460, raise MTU to 4000, remove
+  $ ip link set dev ens4 mtu 1460
+  $ ip link set dev ens4 xdpdrv pinned /sys/fs/bpf/gve-xdp-repro/prog
+    state: mtu 1460 prog/xdp id 183 
+  $ ip link set dev ens4 mtu 4000
+  $ ip link set dev ens4 xdpdrv off
+    RTNETLINK answers: Operation not supported
+    state: mtu 4000 prog/xdp id 183 
+  lowering the MTU to get rid of it:
+  $ ip link set dev ens4 mtu 1460
+  $ ip link set dev ens4 xdpdrv off
+    state: mtu 1460 
+
+== Test 2: attach with a bpf_link at MTU 1460, raise MTU to 4000, close the link
+  $ ip link set dev ens4 mtu 1460
+    state: mtu 1460 prog/xdp id 183 
+  $ ip link set dev ens4 mtu 4000
+  closing the link
+    link attached
+    close(link fd) returned 0
+    state: mtu 4000 
+    packets seen by the program after the link was closed: 17  (counter 6 -> 23)
+    new kernel WARNINGs from the XDP link release path: 1
+    [ 1556.698189] WARNING: CPU: 1 PID: 6780 at net/core/dev.c:9839 bpf_xdp_link_release+0x150/0x160
+
+== Cleanup
+  flushed the leaked program out of the driver (one program reference stays leaked until reboot)
+    state: mtu 4000 
+
+== Result
+  netlink removal : BUG: removal refused at MTU 4000, program still attached
+  bpf_link close  : BUG: no program listed on ens4, but it processed 17 more packets (leaked in the driver), 1 kernel WARNING(s)
+  control         : skipped (driver needs cleanup first)
+BUG PRESENT

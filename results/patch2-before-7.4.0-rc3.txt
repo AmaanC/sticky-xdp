@@ -1,0 +1,36 @@
+# 2026-11-26, GCE n2-standard-4, gVNIC GQI-QPL, RX 2 / TX 2 (max 2), MTU 1460
+# kernel 7.4.0-rc3-p2-before+ : net ef3e21c61baa + patch 1 only,
+# CONFIG_INIT_STACK_ALL_PATTERN=y
+# command: sudo patch2/xsk_trigger ens4 0 ; read from the serial console
+[   63.390551] gve 0000:00:04.0 ens4: XDP load failed: The number of configured RX queues 2 should be equal to the number of configured TX queues 2 and the number of configured RX/TX queues should be less than or equal to half the maximum number of RX/TX queues 2.
+[   63.390608] Oops: general protection fault, probably for non-canonical address 0xfefefefefefefefe: 0000 [#1] SMP NOPTI
+[   63.424671] CPU: 1 UID: 0 PID: 1111 Comm: xsk_trigger Not tainted 7.4.0-rc3-p2-before+ #3 PREEMPT(lazy) 
+[   63.434270] Hardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 11/06/2026
+[   63.443596] RIP: 0010:gve_verify_xdp_configuration.cold+0x1d/0x2e [gve]
+[   63.450329] Code: 00 89 c2 e8 b1 20 c0 e6 e9 82 c6 fe ff 48 c7 c6 a0 67 66 c0 e8 f0 cc c0 e6 48 c7 c7 00 50 66 c0 e8 c4 24 7f e7 48 85 db 74 07 <48> c7 03 00 50 66 c0 b8 ea ff ff ff e9 c8 c7 fe ff 84 d2 74 15 48
+[   63.469206] RSP: 0018:ffffd08dc2347d00 EFLAGS: 00010282
+[   63.474553] RAX: 0000000000000000 RBX: fefefefefefefefe RCX: ffffffffa8de62b8
+[   63.481799] RDX: ffffd08dc2347c90 RSI: 0000000000000001 RDI: ffffffffc0665000
+[   63.489039] RBP: ffffd08dc2347d70 R08: ffffffffa8cb3528 R09: ffffd08dc23479b8
+[   63.496273] R10: ffffffffa8c5b580 R11: 3030303020657667 R12: 0000000000000000
+[   63.503509] R13: ffff8aff417cda80 R14: ffff8aff48914200 R15: ffff8aff417cd000
+[   63.510762] FS:  00007f2a279d9780(0000) GS:ffff8b02c6546000(0000) knlGS:0000000000000000
+[   63.518957] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[   63.524808] CR2: 00005633a684c008 CR3: 0000000104304003 CR4: 00000000003706f0
+[   63.532065] Call Trace:
+[   63.534628]  <TASK>
+[   63.536832]  gve_xdp+0x47/0x4d0 [gve]
+[   63.540618]  ? __kvmalloc_node_noprof+0x45c/0x6b0
+[   63.545427]  xp_assign_dev+0x2c8/0x350
+[   63.549327]  xsk_bind+0x1ba/0x4e0
+[   63.552758]  __sys_bind+0x129/0x160
+[   63.556363]  ? ksys_write+0x71/0xf0
+[   63.559965]  __x64_sys_bind+0x18/0x20
+[   63.563735]  do_syscall_64+0xc5/0x500
+[   63.567512]  ? irqentry_exit+0x48/0x740
+[   63.571467]  ? clear_bhb_loop+0x50/0xa0
+[   63.575412]  ? do_syscall_64+0x35/0x500
+[   63.579358]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   63.584521] RIP: 0033:0x7f2a27aedf47
+[   63.653338] Modules linked in: nls_ascii nls_cp437 vfat fat binfmt_misc intel_rapl_msr iosf_mbi intel_rapl_common aesni_intel gf128mul aead pvpanic_mmio button rapl pvpanic sg evdev nvme_fabrics configfs efi_pstore vsock_loopback vmw_vsock_virtio_transport_common vmw_vsock_vmci_transport vsock vmw_vmci efivarfs virtio_rng autofs4 sd_mod gve virtio_scsi scsi_mod serio_raw scsi_common
+[   63.687409] ---[ end trace 0000000000000000 ]---

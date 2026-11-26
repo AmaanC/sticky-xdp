@@ -1,0 +1,38 @@
+
+== Setup
+  kernel 7.4.0-rc3-xdpfix+, gve srcversion 905328ADF5D9472C1342AB9
+  ens4: mtu 4000 (max 4000), queues rx 2 tx 2 (max 2/2)
+  $ ethtool -L ens4 rx 1 tx 1
+
+== Test 1: attach over netlink at MTU 1460, raise MTU to 4000, remove
+  $ ip link set dev ens4 mtu 1460
+  $ ip link set dev ens4 xdpdrv pinned /sys/fs/bpf/gve-xdp-repro/prog
+    state: mtu 1460 prog/xdp id 68 
+  $ ip link set dev ens4 mtu 4000
+  $ ip link set dev ens4 xdpdrv off
+    state: mtu 4000 
+
+== Test 2: attach with a bpf_link at MTU 1460, raise MTU to 4000, close the link
+  $ ip link set dev ens4 mtu 1460
+    state: mtu 1460 prog/xdp id 68 
+  $ ip link set dev ens4 mtu 4000
+  closing the link
+    link attached
+    close(link fd) returned 0
+    state: mtu 4000 
+    packets seen by the program after the link was closed: 0  (counter 10 -> 10)
+    new kernel WARNINGs from the XDP link release path: 0
+
+== Control: a fresh attach at MTU 4000 must still be refused
+  $ ip link set dev ens4 mtu 4000
+  $ ip link set dev ens4 xdpdrv pinned /sys/fs/bpf/gve-xdp-repro/prog
+    Error: gve: XDP is not supported for mtu 4000.
+
+== Cleanup
+    state: mtu 4000 
+
+== Result
+  netlink removal : ok: program removed at MTU 4000
+  bpf_link close  : ok: link closed cleanly at MTU 4000, program stopped, no WARNING
+  control         : ok: attach refused at MTU 4000
+BUG NOT PRESENT
