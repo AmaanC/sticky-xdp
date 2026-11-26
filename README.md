@@ -143,7 +143,8 @@ For kernel developers:
 |---|---|
 | Series | `[PATCH net 0/2] gve: fix XDP program and XSK pool removal after a config change` |
 | Base | netdev/net `ef3e21c61baa74e39a49b75318bd4541562ec43f` (builds as 7.4.0-rc3); both patches apply with `git am` |
-| Fixes | Patch 1: two commits from v6.4. Patch 2: one commit from v6.19. Both carry `Cc: stable` |
+| Fixes | Patch 1: two commits from v6.4. Patch 2: one commit from v6.19, since backported to 6.18.y. Both carry `Cc: stable` |
+| Stable | Both apply cleanly to 6.18.y, 7.2.y and 7.3.y. On 6.6.y and 6.12.y patch 2 is not needed and patch 1 needs the adapted [`fix-6.12.diff`](repro/debian-6.12/fix-6.12.diff), which applies to both. 6.1 and older have no XDP in gve |
 | Check the files | `sha256sum -c patches/SHA256SUMS` |
 
 ## 3. The bug and the fix, in short
