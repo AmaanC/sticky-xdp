@@ -18,7 +18,7 @@
   pool disable : BUG: the driver refused to disable the pool at MTU 3000
 BUG PRESENT
 
-# dmesg
+# dmesg, copied by hand; this run predates the script printing the warning lines
 [   37.305044] gve 0000:00:04.0 ens4: Device link is up.
 [   37.347852] ------------[ cut here ]------------
 [   37.347862] Failed to disable zero-copy!

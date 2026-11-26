@@ -41,6 +41,8 @@ ORIG_MTU=$(cat "/sys/class/net/$IF/mtu")
 HIGH_MTU=$(ip -d link show dev "$IF" | grep -o 'maxmtu [0-9]*' | cut -d' ' -f2)
 [ "${HIGH_MTU:-0}" -gt "$XDP_MTU_LIMIT" ] ||
 	cannot "device max MTU ${HIGH_MTU:-?} is not above $XDP_MTU_LIMIT"
+[ "${HIGH_MTU:-0}" -le 3826 ] ||
+	cannot "device max MTU $HIGH_MTU is above 3826; gve refuses zero-copy there, use a network with MTU 3000 (see README)"
 ORIG_RX=$(ethtool -l "$IF" | awk '/^Current/{c=1} c&&/^RX:/{print $2}')
 ORIG_TX=$(ethtool -l "$IF" | awk '/^Current/{c=1} c&&/^TX:/{print $2}')
 MAX_Q=$(ethtool -l "$IF" | awk '/^Pre-set/{p=1} /^Current/{p=0} p&&/^RX:/{print $2}')

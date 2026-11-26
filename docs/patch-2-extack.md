@@ -27,7 +27,7 @@ struct, so `extack` is NULL and the write is skipped. On any other
 kernel it is a write through an uninitialised pointer: leftover stack
 with `CONFIG_INIT_STACK_NONE`, a fixed pattern with
 `CONFIG_INIT_STACK_ALL_PATTERN`. So the bug does nothing on the usual
-distribution kernels and is a real stray write on the others.
+distribution kernels and can write through an uninitialized pointer on the others.
 
 ## Trigger
 

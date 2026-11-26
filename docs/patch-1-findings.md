@@ -79,16 +79,11 @@ module and reproduced the bug, so the difference is the patch.
 
 ## Not tested
 
-- Device unregister with a stuck program (`dev_xdp_uninstall()`, which also
-  only `WARN_ON`s). Every driver reload in these tests had nothing attached.
-  It was run later on net: see `repro/unregister-test.sh` and the README's
-  "Tested on" table.
-- In this 6.12.117 session: the AF_XDP pool half of the fix and any other
-  kernel. Both were tested later on net, after an MTU raise and after a queue
-  count raise; see the README's "Tested on" table.
-- In this 6.12.117 session: the DQO queue formats (gve refuses XDP there on
-  6.12). DQO-RDA was run later on net; see the README's "Tested on" table.
-- HW-GRO, header split or RX buffer size as the setting that changed.
+- Not tested in this 6.12.117 session, run later on net (see the README's
+  "Tested on" table): device unregister with a stuck program, the AF_XDP
+  pool half of the fix, and the DQO-RDA queue format.
+- Still untested: HW-GRO, header split or RX buffer size as the setting that
+  changed.
 
 ## Notes
 

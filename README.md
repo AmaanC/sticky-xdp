@@ -76,7 +76,9 @@ To skip the step that makes the kernel print a WARNING, run
 `sudo repro/reproduce.sh ens4 --netlink-only` (the flag goes after the
 interface name). Sample output on Debian's 6.12:
 [unmodified](results/stock-6.12.117.txt),
-[with the fix](results/patched-6.12.117.txt). On the net tree:
+[with the fix](results/patched-6.12.117.txt). On the net tree (the kernel's
+networking fixes branch, which the patches are based on; it builds as
+7.4.0-rc3):
 [unmodified](results/stock-net-7.4.0-rc3.txt),
 [with the fix](results/patched-net-7.4.0-rc3.txt).
 
@@ -118,10 +120,8 @@ not call `sudo` itself, download anything, or write outside this directory,
 | Command | Why it needs root |
 |---|---|
 | `apt-get install` (before the script) | Installs the compiler, `ethtool` and `ip` |
-| `ip link set dev IFACE mtu N` | Changing an interface's MTU needs the `CAP_NET_ADMIN` capability |
-| `ip link set dev IFACE xdpdrv ...` | Attaching and removing an XDP program needs `CAP_NET_ADMIN` (`xdpdrv` means "in the driver", not the slower generic mode) |
-| `ethtool -L IFACE rx N tx N` | Changing queue counts needs `CAP_NET_ADMIN` |
-| `xdp-hold pin`, `xdp-hold link` | Loading an XDP program needs `CAP_BPF` and `CAP_NET_ADMIN`; attaching it needs `CAP_NET_ADMIN` |
+| `ip link set dev IFACE mtu N`, `ip link set dev IFACE xdpdrv ...`, `ethtool -L IFACE rx N tx N` | Changing the MTU, attaching or removing an XDP program and changing queue counts all need the `CAP_NET_ADMIN` capability (`xdpdrv` means "in the driver", not the slower generic mode) |
+| `xdp-hold pin`, `xdp-hold link` | Loading an XDP program needs `CAP_BPF` and `CAP_NET_ADMIN` |
 | `mount -t bpf bpf /sys/fs/bpf`, `mkdir` there | Only if that filesystem is not mounted yet; pinning needs it |
 | `dmesg` | Reading the kernel log, to find the WARNING, is restricted on Debian (`kernel.dmesg_restrict=1`) |
 
@@ -163,7 +163,7 @@ socket is bound, and must release it when the socket is closed.
 | What is removed, and how | What happens |
 |---|---|
 | A program, with `ip link set dev X xdp off` | Refused with `EOPNOTSUPP` until the MTU is lowered again |
-| A program, by closing its `bpf_link` | The kernel logs a WARNING and forgets the link. `ip link` shows no program, but the driver keeps running it on received packets, and its reference is never dropped |
+| A program, by closing its `bpf_link` | The kernel logs a WARNING and forgets the link. `ip link` shows no program, but the driver keeps running it on received packets and it stays loaded |
 | A program, when the device goes away (for example the driver is unloaded) | The kernel logs a WARNING and carries on with the removal |
 | A zero-copy pool, by closing the AF_XDP socket | The kernel logs `Failed to disable zero-copy!` and carries on, although the driver has not released the pool |
 
@@ -171,10 +171,8 @@ socket is bound, and must release it when the socket is closed.
 whose MTU is raised past the XDP limit afterwards. For a pool bound with no
 program attached, raising the queue counts does the same. Reproduced on both
 queue formats that support XDP: GQI-QPL (n2-standard-4) on 6.12.117 and on
-the net tree, and DQO-RDA (c3-standard-4) on the net tree. It
-needs `CAP_NET_ADMIN`. The effects are a program that cannot be removed until
-the MTU is lowered, or, with a bpf_link, a program the driver keeps running
-while the kernel lists none.
+the net tree, and DQO-RDA (c3-standard-4) on the net tree. It needs
+`CAP_NET_ADMIN`.
 
 **The fix.** Patch 1/2 runs the check only when something is installed, never
 on removal; installing at an unsupported MTU is still refused. Patch 2/2
@@ -205,12 +203,13 @@ are unaffected; on others a refused bind writes through that pointer
 │   ├── 0001-gve-do-not-verify-the-XDP-configuration-on-program-r.patch
 │   ├── 0002-gve-do-not-pass-extack-to-the-XDP-check-on-XSK-pool-.patch
 │   └── SHA256SUMS
-├── results/                        output of real runs (15 logs)
+├── results/                        output of real runs (16 logs)
 │   ├── stock-*.txt, patched-*.txt  reproduce.sh: stock = unmodified kernel, patched = with the fix
 │   ├── dqo-rda-*.txt               the same two runs on the DQO-RDA queue format
 │   ├── warn-6.12.117.txt           the full kernel WARNING
 │   ├── unregister-*.txt            unregister-test.sh, on DQO-RDA
 │   ├── pool-*.txt                  the two pool scripts, four logs
+│   ├── selftest-queues-*.txt       the kernel selftest drivers/net/queues.py with the fix
 │   └── patch2-*.txt                xsk_trigger before and after patch 2
 ├── docs/
 │   ├── patch-1-findings.md         the first investigation, on Debian's 6.12
@@ -223,7 +222,8 @@ are unaffected; on others a refused bind writes through that pointer
 
 **Running the `repro/xsk/` tests.** `sudo repro/xsk/pool-after-mtu-raise.sh
 ens4` and `sudo repro/xsk/pool-after-queue-raise.sh ens4` show the pool row
-of the table above. They need a network MTU between 2033 and 3826, so the
+of the table above. The first needs a network MTU between 2033 and 3826 and the second at most
+3826 (both were run on 3000), so the
 `--mtu=4000` network from section 1 does not work; create one with
 `--mtu=3000`. The upper bound comes from the socket's buffer size: gve
 enables a zero-copy pool only when one buffer (4096 bytes minus 256 of
@@ -247,7 +247,7 @@ log when the VM is back.
 | `repro/reproduce.sh` | netdev/net `ef3e21c61baa` (7.4.0-rc3) | [`BUG PRESENT`](results/stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/patched-net-7.4.0-rc3.txt) |
 | `repro/reproduce.sh` | 6.12.117 (Debian 13) | [`BUG PRESENT`](results/stock-6.12.117.txt), [WARNING trace](results/warn-6.12.117.txt) from an earlier loader, same call path | [`BUG NOT PRESENT`](results/patched-6.12.117.txt) |
 | `repro/reproduce.sh`, DQO-RDA | net, 7.4.0-rc3 | [`BUG PRESENT`](results/dqo-rda-stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/dqo-rda-patched-net-7.4.0-rc3.txt) |
-| `repro/unregister-test.sh`, DQO-RDA | net, 7.4.0-rc3 | [WARNING](results/unregister-stock-net-7.4.0-rc3.txt) at `net/core/dev.c:10691` | [no warning](results/unregister-patched-net-7.4.0-rc3.txt) |
+| `repro/unregister-test.sh`, DQO-RDA | net, 7.4.0-rc3 | [WARNING](results/unregister-stock-net-7.4.0-rc3.txt) at `net/core/dev.c:10691`, the `WARN_ON` in `dev_xdp_uninstall()` (inlined, so the trace names `unregister_netdevice_many_notify`) | [no warning](results/unregister-patched-net-7.4.0-rc3.txt) |
 | `repro/xsk/pool-after-mtu-raise.sh` | net, 7.4.0-rc3 | [`BUG PRESENT`](results/pool-stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/pool-patched-net-7.4.0-rc3.txt) |
 | `repro/xsk/pool-after-queue-raise.sh` | net, 7.4.0-rc3 | [`BUG PRESENT`](results/pool-queues-stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/pool-queues-patched-net-7.4.0-rc3.txt) |
 | `repro/xsk/xsk_trigger` (patch 2) | net, 7.4.0-rc3, pattern stack init | [general protection fault](results/patch2-before-7.4.0-rc3.txt) | [bind refused, no fault](results/patch2-after-7.4.0-rc3.txt) |
@@ -264,7 +264,7 @@ network.
   script stops with `CANNOT TEST`.
 
 - On net, "with the fix" is a full kernel with both patches. On 6.12 it is
-  the Debian source of the same version plus
+  the upstream v6.12.117 gve source (same `srcversion` as Debian's module) plus
   [`fix-6.12.diff`](repro/debian-6.12/fix-6.12.diff), built as a module
   ([how](docs/debian-6.12.md)).
 - The two pool tests ran on a second VM on an MTU 3000 network.
@@ -272,7 +272,7 @@ network.
   `CONFIG_INIT_STACK_ALL_PATTERN`, which makes the uninitialised pointer the
   same on every run.
 - The kernel selftest `drivers/net/queues.py` passes with the series applied
-  (its log is not included here). `drivers/net/xdp.py` was not run; it needs
+  ([log](results/selftest-queues-net-7.4.0-rc3.txt)). `drivers/net/xdp.py` was not run; it needs
   a second host.
 
 ### Not tested
@@ -281,13 +281,6 @@ Read in the source only: the pool tests on DQO-RDA (only
 `repro/reproduce.sh` and `repro/unregister-test.sh` were run there), and
 pool disable after an HW-GRO, header split or RX buffer size change (three
 other settings the same check looks at).
-
-### More
-
-- [docs/patch-1-findings.md](docs/patch-1-findings.md): root cause in code
-  and what was seen on 6.12.
-- [docs/reproduce-constants.md](docs/reproduce-constants.md): every fixed
-  value in the script (1460, 2032, the metadata server address) and why.
 
 ## License
 

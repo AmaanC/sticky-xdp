@@ -1,0 +1,13 @@
+# drivers/net/queues.py, 2026-11-26 (GCE n2-standard-4, gVNIC, GQI-QPL)
+# kernel: net ef3e21c61baa with both patches (7.4.0-rc3-xdpfix+)
+# run from tools/testing/selftests/drivers/net as: sudo NETIF=ens4 ./queues.py
+# run twice, at MTU 4000 and at MTU 1460, with the same output
+
+# Interface: ens4, driver: gve
+TAP version 13
+1..4
+ok 1 queues.get_queues
+ok 2 queues.addremove_queues
+ok 3 queues.check_down
+ok 4 queues.check_xsk
+# Totals: pass:4 fail:0 xfail:0 xpass:0 skip:0 error:0
