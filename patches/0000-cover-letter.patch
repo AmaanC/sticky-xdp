@@ -32,8 +32,7 @@ refused whichever setting changed.
 Not changed by this series: gve still lets the MTU be raised past the
 XDP limit while a program is attached, and the GQI receive path runs
 the program only on frames that fit one buffer, so larger frames would
-reach the stack without it. That is a separate problem and a follow-up
-is in preparation.
+reach the stack without it. That is a separate problem.
 
 Both were found with the help of an AI coding assistant, used
 interactively to read the driver and the XDP core, write the
