@@ -1,4 +1,4 @@
-From 545578f5eb4028310013a6b21aacb6f2fca58002 Mon Sep 17 00:00:00 2001
+From 4a99cb1ab83e3e1f890f40aba44aea6361c205ce Mon Sep 17 00:00:00 2001
 From: Amaan Cheval <amaan.cheval@gmail.com>
 Date: Wed, 25 Nov 2026 15:10:47 +0000
 Subject: [PATCH net 1/2] gve: do not verify the XDP configuration on program
@@ -73,8 +73,8 @@ Link: https://github.com/AmaanC/sticky-xdp
 Fixes: 75eaae158b1b ("gve: Add XDP DROP and TX support for GQI-QPL format")
 Fixes: fd8e40321a12 ("gve: Add AF_XDP zero-copy support for GQI-QPL format")
 Cc: stable@vger.kernel.org
+Signed-off-by: Amaan Cheval <amaan.cheval@gmail.com>
 ---
-
  drivers/net/ethernet/google/gve/gve_main.c | 22 ++++++++++++++++------
  1 file changed, 16 insertions(+), 6 deletions(-)
 
@@ -117,5 +117,5 @@ index 35cf0f06a0f2..5156259232b2 100644
  		return -EINVAL;
  	}
 -- 
-2.43.0
+2.47.3
 

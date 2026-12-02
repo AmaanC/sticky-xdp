@@ -1,4 +1,4 @@
-From 8ccad9e110e218714c09d39b19b6358e0355e7b9 Mon Sep 17 00:00:00 2001
+From 10e6be78fb6ec8df6e63ca58066991ee3630ae1e Mon Sep 17 00:00:00 2001
 From: Amaan Cheval <amaan.cheval@gmail.com>
 Date: Wed, 25 Nov 2026 15:10:47 +0000
 Subject: [PATCH net 2/2] gve: do not pass extack to the XDP check on XSK pool
@@ -43,8 +43,8 @@ With this patch the same bind is refused with -EINVAL and no fault.
 Link: https://github.com/AmaanC/sticky-xdp
 Fixes: 091a3b6ff2b9 ("gve: Use extack to log xdp config verification errors")
 Cc: stable@vger.kernel.org
+Signed-off-by: Amaan Cheval <amaan.cheval@gmail.com>
 ---
-
  drivers/net/ethernet/google/gve/gve_main.c | 3 ++-
  1 file changed, 2 insertions(+), 1 deletion(-)
 
@@ -63,5 +63,5 @@ index 5156259232b2..26b66a2c64b3 100644
  			return err;
  		return gve_xsk_pool_enable(dev, xdp->xsk.pool,
 -- 
-2.43.0
+2.47.3
 

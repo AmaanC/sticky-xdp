@@ -1,6 +1,6 @@
-From 8ccad9e110e218714c09d39b19b6358e0355e7b9 Mon Sep 17 00:00:00 2001
+From 10e6be78fb6ec8df6e63ca58066991ee3630ae1e Mon Sep 17 00:00:00 2001
 From: Amaan Cheval <amaan.cheval@gmail.com>
-Date: Wed, 25 Nov 2026 15:11:20 +0000
+Date: Wed, 2 Dec 2026 10:33:35 +0000
 Subject: [PATCH net 0/2] gve: fix XDP program and XSK pool removal after a config change
 
 gve checks that the device configuration supports XDP on every ndo_bpf
@@ -55,5 +55,5 @@ Amaan Cheval (2):
 
 base-commit: ef3e21c61baa74e39a49b75318bd4541562ec43f
 -- 
-2.43.0
+2.47.3
 
