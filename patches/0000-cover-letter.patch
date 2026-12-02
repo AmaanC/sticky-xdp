@@ -41,6 +41,16 @@ gve_adjust_config(), reached from gve_set_xdp(); that takes an
 allocation or device failure, not a configuration change, and is not
 addressed here.
 
+Also not changed, both found by reading the code during review of this
+series and not reproduced:
+- gve_xsk_pool_disable() unmaps the pool before it stops the queue, so
+  a receive poll that is still running can use a pool whose device
+  pointer has been cleared. That needs a separate fix.
+- xp_assign_dev() and xp_disable_drv_zc() pass drivers an on-stack
+  struct netdev_bpf that is not zeroed, and idpf_xsk_pool_setup() also
+  reads extack from it. Zeroing it in the core would cover every
+  driver; patch 2 fixes gve on its own and does not depend on that.
+
 Both were found with the help of an AI coding assistant, used
 interactively to read the driver and the XDP core, write the
 reproducers and run the tests; details are in each patch.
