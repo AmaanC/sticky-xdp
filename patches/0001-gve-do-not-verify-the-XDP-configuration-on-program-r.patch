@@ -10,7 +10,7 @@ AF_XDP zero-copy pool is disabled. gve has no ndo_change_mtu, so the
 MTU can be raised past the XDP limit while a program is attached. From
 then on every removal fails with -EOPNOTSUPP.
 
-The core cannot back out of a failed removal. With a netlink attach the
+The core does not expect a removal to fail. With a netlink attach the
 program cannot be removed until the MTU is lowered again:
 
   # ethtool -L eth0 rx 1 tx 1
@@ -79,7 +79,7 @@ Cc: stable@vger.kernel.org
  1 file changed, 16 insertions(+), 6 deletions(-)
 
 diff --git a/drivers/net/ethernet/google/gve/gve_main.c b/drivers/net/ethernet/google/gve/gve_main.c
-index 35cf0f06a0f2..0dd930f3958b 100644
+index 35cf0f06a0f2..5156259232b2 100644
 --- a/drivers/net/ethernet/google/gve/gve_main.c
 +++ b/drivers/net/ethernet/google/gve/gve_main.c
 @@ -1852,17 +1852,27 @@ static int gve_xdp(struct net_device *dev, struct netdev_bpf *xdp)
@@ -92,8 +92,8 @@ index 35cf0f06a0f2..0dd930f3958b 100644
  	switch (xdp->command) {
  	case XDP_SETUP_PROG:
 +		/* Removing a program must not depend on the configuration
-+		 * still being valid for XDP: the core cannot back out of a
-+		 * failed uninstall.
++		 * still being valid for XDP: the core does not expect an
++		 * uninstall to fail.
 +		 */
 +		if (xdp->prog) {
 +			err = gve_verify_xdp_configuration(dev, xdp->extack);

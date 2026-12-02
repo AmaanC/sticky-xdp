@@ -15,8 +15,8 @@ gve_verify_xdp_configuration(), which stores an error message through
 it whenever the configuration is refused, for example when a zero-copy
 socket is bound while the RX and TX queue counts do not allow XDP. With
 CONFIG_INIT_STACK_ALL_ZERO the pointer is NULL and the message is
-skipped; otherwise the message is stored through an uninitialized
-pointer.
+skipped; otherwise the driver writes to wherever the uninitialized
+pointer points.
 
 Pass NULL. The queue count refusal is still logged through
 netdev_warn(); the other refusals are silent on this path.
@@ -26,7 +26,10 @@ preparing the previous patch. It was reproduced on gVNIC in GQI-QPL mode
 (GCE n2-standard-4) on net at commit ef3e21c61baa ("net/tcp-ao: fix
 reset key lookup for IPv4 segments on IPv6 listeners") with the previous
 patch applied, built with CONFIG_INIT_STACK_ALL_PATTERN, by binding a
-zero-copy AF_XDP socket at the default queue counts:
+zero-copy AF_XDP socket at the default queue counts with
+repro/xsk/xsk_trigger.c from the Link below:
+
+  # ./xsk_trigger eth0 0
 
   Oops: general protection fault, probably for non-canonical address 0xfefefefefefefefe: 0000 [#1] SMP NOPTI
   RIP: 0010:gve_verify_xdp_configuration.cold+0x1d/0x2e [gve]
@@ -37,6 +40,7 @@ zero-copy AF_XDP socket at the default queue counts:
 
 With this patch the same bind is refused with -EINVAL and no fault.
 
+Link: https://github.com/AmaanC/sticky-xdp
 Fixes: 091a3b6ff2b9 ("gve: Use extack to log xdp config verification errors")
 Cc: stable@vger.kernel.org
 ---
@@ -45,7 +49,7 @@ Cc: stable@vger.kernel.org
  1 file changed, 2 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/net/ethernet/google/gve/gve_main.c b/drivers/net/ethernet/google/gve/gve_main.c
-index 0dd930f3958b..9053eec73bd4 100644
+index 5156259232b2..26b66a2c64b3 100644
 --- a/drivers/net/ethernet/google/gve/gve_main.c
 +++ b/drivers/net/ethernet/google/gve/gve_main.c
 @@ -1868,7 +1868,8 @@ static int gve_xdp(struct net_device *dev, struct netdev_bpf *xdp)

@@ -6,7 +6,7 @@ Subject: [PATCH net 0/2] gve: fix XDP program and XSK pool removal after a confi
 gve checks that the device configuration supports XDP on every ndo_bpf
 call, including the ones that remove a program or disable an AF_XDP
 zero-copy pool. Once the MTU has been raised past the XDP limit, removal
-is refused and the core cannot back out: netlink removal fails, and a
+is refused, which the core does not expect: netlink removal fails, and a
 bpf_link release leaves the program running in the driver.
 
 Patch 1 runs the check only on install. The bug was reproduced and the
@@ -36,9 +36,10 @@ XDP limit while a program is attached, and the GQI receive path runs
 the program only on frames that fit one buffer, so larger frames would
 reach the stack without it. That is a separate problem.
 
-A removal can also still fail if gve cannot rebuild its rings in
-gve_set_xdp(); that takes an allocation or device failure, not a
-configuration change, and is not addressed here.
+A removal can also still fail if gve cannot rebuild its queues in
+gve_adjust_config(), reached from gve_set_xdp(); that takes an
+allocation or device failure, not a configuration change, and is not
+addressed here.
 
 Both were found with the help of an AI coding assistant, used
 interactively to read the driver and the XDP core, write the
