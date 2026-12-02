@@ -200,7 +200,7 @@ are unaffected; on others a refused bind writes through that pointer
 │       └── reload-gve.sh           swaps the gve module without losing the VM
 ├── patches/                        the series as prepared for netdev
 │   ├── 0000-cover-letter.patch
-│   ├── 0001-gve-do-not-verify-the-XDP-configuration-on-program-r.patch
+│   ├── 0001-gve-do-not-verify-the-XDP-configuration-on-program-o.patch
 │   ├── 0002-gve-do-not-pass-extack-to-the-XDP-check-on-XSK-pool-.patch
 │   └── SHA256SUMS
 ├── results/                        output of real runs (16 logs)

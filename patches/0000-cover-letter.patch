@@ -1,6 +1,6 @@
-From 10e6be78fb6ec8df6e63ca58066991ee3630ae1e Mon Sep 17 00:00:00 2001
+From 96942ed8c8c136416b647441c1465b437e91e873 Mon Sep 17 00:00:00 2001
 From: Amaan Cheval <amaan.cheval@gmail.com>
-Date: Wed, 2 Dec 2026 10:33:35 +0000
+Date: Wed, 2 Dec 2026 17:32:05 +0000
 Subject: [PATCH net 0/2] gve: fix XDP program and XSK pool removal after a config change
 
 gve checks that the device configuration supports XDP on every ndo_bpf
@@ -9,7 +9,8 @@ zero-copy pool. Once the MTU has been raised past the XDP limit, removal
 is refused, which the core does not expect: netlink removal fails, and a
 bpf_link release leaves the program running in the driver.
 
-Patch 1 runs the check only on install. The bug was reproduced and the
+Patch 1 runs the check only when a program is installed or a pool is
+enabled. The bug was reproduced and the
 fix tested on gVNIC in GQI-QPL mode (GCE n2-standard-4) on net and, as
 a backport, on Debian 13's 6.12.117, and in DQO-RDA mode
 (c3-standard-4) on net; reproduce.sh is at
@@ -28,8 +29,8 @@ changes, and queue count changes that XDP cannot use, while a program is
 attached, but not an MTU change, and those guards do not cover a
 zero-copy pool that was enabled without a program: raising the queue
 counts then makes the pool disable fail in the same way. This series
-makes gve run its check only on install, so that removal no longer
-depends on the configuration passing the XDP check.
+makes gve run its check only on install and pool enable, so that
+removal no longer depends on the configuration passing the XDP check.
 
 Not changed by this series: gve still lets the MTU be raised past the
 XDP limit while a program is attached, and the GQI receive path runs
@@ -56,7 +57,7 @@ interactively to read the driver and the XDP core, write the
 reproducers and run the tests; details are in each patch.
 
 Amaan Cheval (2):
-  gve: do not verify the XDP configuration on program removal
+  gve: do not verify the XDP configuration on program or pool removal
   gve: do not pass extack to the XDP check on XSK pool setup
 
  drivers/net/ethernet/google/gve/gve_main.c | 23 ++++++++++++++++------

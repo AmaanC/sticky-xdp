@@ -1,8 +1,8 @@
-From 4a99cb1ab83e3e1f890f40aba44aea6361c205ce Mon Sep 17 00:00:00 2001
+From 0868582305c7e73789c0f42b7b1ff3b0a099c90f Mon Sep 17 00:00:00 2001
 From: Amaan Cheval <amaan.cheval@gmail.com>
 Date: Wed, 25 Nov 2026 15:10:47 +0000
 Subject: [PATCH net 1/2] gve: do not verify the XDP configuration on program
- removal
+ or pool removal
 
 gve_xdp() runs gve_verify_xdp_configuration() before it looks at the
 command, so the check also applies when a program is removed or an
@@ -37,18 +37,19 @@ segments on IPv6 listeners") with reproduce.sh at the Link below, on an
 unmodified kernel and without error injection; the output above is from
 that kernel. The script runs the equivalent of the commands above with
 its own XDP program, and the bpf_link case with a small loader. With
-the series applied to the same tree, both removals succeed, there is no
-warning, the program stops processing packets, and a new attach at MTU
-4000 is still refused. The same was seen on Debian 13's 6.12.117 with a
+this patch and the next one applied to the same tree (the next one does
+not touch these paths), both removals succeed, there is no warning, the
+program stops processing packets, and a new attach at MTU 4000 is still
+refused. The same was seen on Debian 13's 6.12.117 with a
 backport of this patch built as a module. gve_xdp() and the check are
 shared by the two queue formats that support XDP. On DQO-RDA
 (c3-standard-4, HW-GRO off, 2K RX buffers) the unmodified kernel fails
 in the same way and the patched kernel does not. Unloading gve there
 with the program attached at MTU 4000 hits the WARN_ON() in
-dev_xdp_uninstall() on the unmodified kernel and gives no warning with
-the series applied.
+dev_xdp_uninstall() on the unmodified kernel and gives no warning on
+the patched kernel.
 
-drivers/net/queues.py passes with the series applied; drivers/net/xdp.py
+drivers/net/queues.py passes on the patched kernel; drivers/net/xdp.py
 was not run, it needs a second host.
 
 The AF_XDP pool disable path was tested on a second n2-standard-4 VM
@@ -60,10 +61,14 @@ to 3000 and the socket closed. The unmodified kernel logs:
   Failed to disable zero-copy!
   WARNING: net/xdp/xsk_buff_pool.c:160 at xp_disable_drv_zc+0xa7/0xd0, CPU#3: kworker/3:1/64
 
-With the series applied the pool is disabled and there is no warning.
+After the warning the core frees the pool anyway, while gve still has
+it DMA-mapped and, if a program is attached, its queues still point at
+it. That last case was found by reading the code and not reproduced.
+
+On the patched kernel the pool is disabled and there is no warning.
 The same warning appears at an unchanged MTU when the queue counts are
 raised while the pool is bound, which gve allows when no program is
-attached; with the series applied it does not.
+attached; on the patched kernel it does not.
 
 This bug was found and fixed with the help of an AI coding assistant
 over an interactive session; it read the driver and the XDP core, and

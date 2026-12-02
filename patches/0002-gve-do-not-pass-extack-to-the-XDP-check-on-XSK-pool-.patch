@@ -1,4 +1,4 @@
-From 10e6be78fb6ec8df6e63ca58066991ee3630ae1e Mon Sep 17 00:00:00 2001
+From 96942ed8c8c136416b647441c1465b437e91e873 Mon Sep 17 00:00:00 2001
 From: Amaan Cheval <amaan.cheval@gmail.com>
 Date: Wed, 25 Nov 2026 15:10:47 +0000
 Subject: [PATCH net 2/2] gve: do not pass extack to the XDP check on XSK pool
@@ -20,6 +20,11 @@ pointer points.
 
 Pass NULL. The queue count refusal is still logged through
 netdev_warn(); the other refusals are silent on this path.
+
+Zeroing the struct in xp_assign_dev() and xp_disable_drv_zc() would
+also fix this, and would cover idpf_xsk_pool_setup(), which reads
+extack from it too. This patch fixes gve on its own so that the fix
+does not depend on a change to the XSK core.
 
 This was discovered by an AI code review agent reading gve_xdp() while
 preparing the previous patch. It was reproduced on gVNIC in GQI-QPL mode
