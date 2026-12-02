@@ -26,7 +26,7 @@ preparing the previous patch. It was reproduced on gVNIC in GQI-QPL mode
 (GCE n2-standard-4) on net at commit ef3e21c61baa ("net/tcp-ao: fix
 reset key lookup for IPv4 segments on IPv6 listeners") with the previous
 patch applied, built with CONFIG_INIT_STACK_ALL_PATTERN, by binding a
-zero-copy AF_XDP socket at the default queue counts with
+zero-copy AF_XDP socket at the default queue counts and MTU 1460 with
 repro/xsk/xsk_trigger.c from the Link below:
 
   # ./xsk_trigger eth0 0
