@@ -12,7 +12,7 @@ The bug is in kernels since v6.4, including Debian 13's. It takes root to
 trigger. The fix is two patches, sent to netdev on 3 December 2026 and not
 upstream yet. This repository holds a reproducer, the patches, and the logs.
 
-https://github.com/user-attachments/assets/b2cc24ca-7a60-4cbc-be30-a2bce080f863
+https://github.com/user-attachments/assets/caef5ec8-c423-4476-a73b-669ae6c7b53a
 
 [1. Reproduce](#1-reproduce) ·
 [2. Upstream status](#2-upstream-status) ·
