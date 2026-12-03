@@ -1,6 +1,6 @@
-From 96942ed8c8c136416b647441c1465b437e91e873 Mon Sep 17 00:00:00 2001
+From cc066f345f7dc9255325e0b942810190d11a6478 Mon Sep 17 00:00:00 2001
 From: Amaan Cheval <amaan.cheval@gmail.com>
-Date: Wed, 2 Dec 2026 17:32:05 +0000
+Date: Thu, 3 Dec 2026 05:44:29 +0000
 Subject: [PATCH net 0/2] gve: fix XDP program and XSK pool removal after a config change
 
 gve checks that the device configuration supports XDP on every ndo_bpf
@@ -15,6 +15,8 @@ fix tested on gVNIC in GQI-QPL mode (GCE n2-standard-4) on net and, as
 a backport, on Debian 13's 6.12.117, and in DQO-RDA mode
 (c3-standard-4) on net; reproduce.sh is at
 https://github.com/AmaanC/sticky-xdp
+The results on net were taken with both patches applied; patch 2 does
+not touch the removal paths. The 6.12.117 backport had patch 1 alone.
 
 Patch 2 fixes a separate problem on the line patch 1 moves: the pool
 path passes an extack that is not valid for XDP_SETUP_XSK_POOL. It is

@@ -1,4 +1,4 @@
-From 96942ed8c8c136416b647441c1465b437e91e873 Mon Sep 17 00:00:00 2001
+From cc066f345f7dc9255325e0b942810190d11a6478 Mon Sep 17 00:00:00 2001
 From: Amaan Cheval <amaan.cheval@gmail.com>
 Date: Wed, 25 Nov 2026 15:10:47 +0000
 Subject: [PATCH net 2/2] gve: do not pass extack to the XDP check on XSK pool
@@ -18,6 +18,11 @@ CONFIG_INIT_STACK_ALL_ZERO the pointer is NULL and the message is
 skipped; otherwise the driver writes to wherever the uninitialized
 pointer points.
 
+xp_disable_drv_zc() passes the same kind of struct when a pool is
+disabled. gve ran the check on that path too until the commit "gve: do
+not verify the XDP configuration on program or pool removal" removed
+it, so a refused disable could also write through the pointer.
+
 Pass NULL. The queue count refusal is still logged through
 netdev_warn(); the other refusals are silent on this path.
 
@@ -27,12 +32,13 @@ extack from it too. This patch fixes gve on its own so that the fix
 does not depend on a change to the XSK core.
 
 This was discovered by an AI code review agent reading gve_xdp() while
-preparing the previous patch. It was reproduced on gVNIC in GQI-QPL mode
-(GCE n2-standard-4) on net at commit ef3e21c61baa ("net/tcp-ao: fix
-reset key lookup for IPv4 segments on IPv6 listeners") with the previous
-patch applied, built with CONFIG_INIT_STACK_ALL_PATTERN, by binding a
-zero-copy AF_XDP socket at the default queue counts and MTU 1460 with
-repro/xsk/xsk_trigger.c from the Link below:
+preparing "gve: do not verify the XDP configuration on program or pool
+removal". It was reproduced, with that fix applied, on gVNIC in GQI-QPL
+mode (GCE n2-standard-4) on net at commit ef3e21c61baa ("net/tcp-ao: fix
+reset key lookup for IPv4 segments on IPv6 listeners"), built with
+CONFIG_INIT_STACK_ALL_PATTERN, by binding a zero-copy AF_XDP socket at
+the default queue counts and MTU 1460 with repro/xsk/xsk_trigger.c from
+the Link below:
 
   # ./xsk_trigger eth0 0
 
