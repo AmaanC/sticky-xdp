@@ -139,7 +139,8 @@ The fix is not in the Linux kernel yet. It is a two-patch series, sent to
 netdev, the kernel networking mailing list, on 3 December 2026:
 [lore thread](https://lore.kernel.org/netdev/20261203061215.487858-1-amaan.cheval@gmail.com/T/#t),
 [patchwork](https://patchwork.kernel.org/project/netdevbpf/list/?series=1230209).
-The mails as sent are in [`patches/`](patches/) on the
+Version 2 of the series, as signed, is in [`patches/`](patches/). The v1
+mails as sent are in [`patches/v1/`](patches/v1/) and on the
 [`archive/v1`](https://github.com/AmaanC/sticky-xdp/tree/archive/v1) branch.
 
 **Review video (6.5 min).** A walk-through of the bug, both patches, the
@@ -187,9 +188,11 @@ the net tree, and DQO-RDA (c3-standard-4) on the net tree. It needs
 `CAP_NET_ADMIN`.
 
 **The fix.** Patch 1/2 runs the check only when something is installed, never
-on removal; installing at an unsupported MTU is still refused. Patch 2/2
-fixes a second problem in the same function: on the AF_XDP path the driver
-passed on an uninitialised pointer for error messages (`extack`). Kernels
+on removal; installing at an unsupported MTU is still refused. Patch 2/2,
+now "xsk: initialize the struct netdev_bpf passed to ndo_bpf", fixes a
+second problem that gve hits in the same function: on the AF_XDP path the
+XSK core passes drivers an uninitialised pointer for error messages
+(`extack`), and gve and idpf read it. Kernels
 built with `CONFIG_INIT_STACK_ALL_ZERO`, which is what distributions ship,
 are unaffected; on others a refused bind writes through that pointer
 ([docs/patch-2-extack.md](docs/patch-2-extack.md)).
@@ -210,11 +213,12 @@ are unaffected; on others a refused bind writes through that pointer
 │   └── debian-6.12/                to try the fix on Debian 13 without building a kernel
 │       ├── fix-6.12.diff           patch 1 adapted to 6.12
 │       └── reload-gve.sh           swaps the gve module without losing the VM
-├── patches/                        the series as prepared for netdev
+├── patches/                        the series as prepared for netdev (v2)
 │   ├── 0000-cover-letter.patch
 │   ├── 0001-gve-do-not-verify-the-XDP-configuration-on-program-o.patch
-│   ├── 0002-gve-do-not-pass-extack-to-the-XDP-check-on-XSK-pool-.patch
-│   └── SHA256SUMS
+│   ├── 0002-xsk-initialize-the-struct-netdev_bpf-passed-to-ndo_b.patch
+│   ├── SHA256SUMS
+│   └── v1/                         v1 as sent, with its own SHA256SUMS
 ├── results/                        output of real runs (16 logs)
 │   ├── stock-*.txt, patched-*.txt  reproduce.sh: stock = unmodified kernel, patched = with the fix
 │   ├── dqo-rda-*.txt               the same two runs on the DQO-RDA queue format

@@ -1,8 +1,8 @@
-From 6886034ce02d2cac71a19198b8be07f3a7bffb6f Mon Sep 17 00:00:00 2001
+From bf7a2ebfe4e845642efdbf9aea34a63a48369c87 Mon Sep 17 00:00:00 2001
 From: Amaan Cheval <amaan.cheval@gmail.com>
 Date: Wed, 25 Nov 2026 15:10:47 +0000
-Subject: [PATCH net 1/2] gve: do not verify the XDP configuration on program
- or pool removal
+Subject: [PATCH net v2 1/2] gve: do not verify the XDP configuration on
+ program or pool removal
 
 gve_xdp() runs gve_verify_xdp_configuration() before it looks at the
 command, so the check also applies when a program is removed or an
@@ -77,6 +77,8 @@ Fixes: fd8e40321a12 ("gve: Add AF_XDP zero-copy support for GQI-QPL format")
 Cc: stable@vger.kernel.org
 Signed-off-by: Amaan Cheval <amaan.cheval@gmail.com>
 ---
+v2: no changes.
+
  drivers/net/ethernet/google/gve/gve_main.c | 22 ++++++++++++++++------
  1 file changed, 16 insertions(+), 6 deletions(-)
 

@@ -1,7 +1,7 @@
-From cc066f345f7dc9255325e0b942810190d11a6478 Mon Sep 17 00:00:00 2001
+From 88aab31c662d1ac4b9c4fb0cb276dd4ccbcd46fd Mon Sep 17 00:00:00 2001
 From: Amaan Cheval <amaan.cheval@gmail.com>
-Date: Thu, 3 Dec 2026 05:44:29 +0000
-Subject: [PATCH net 0/2] gve: fix XDP program and XSK pool removal after a config change
+Date: Thu, 3 Dec 2026 15:00:53 +0000
+Subject: [PATCH net v2 0/2] gve, xsk: fix XDP removal after a config change and an uninitialized extack
 
 gve checks that the device configuration supports XDP on every ndo_bpf
 call, including the ones that remove a program or disable an AF_XDP
@@ -10,18 +10,23 @@ is refused, which the core does not expect: netlink removal fails, and a
 bpf_link release leaves the program running in the driver.
 
 Patch 1 runs the check only when a program is installed or a pool is
-enabled. The bug was reproduced and the
-fix tested on gVNIC in GQI-QPL mode (GCE n2-standard-4) on net and, as
-a backport, on Debian 13's 6.12.117, and in DQO-RDA mode
-(c3-standard-4) on net; reproduce.sh is at
+enabled. The bug was reproduced and the fix tested on gVNIC in GQI-QPL
+mode (GCE n2-standard-4) on net and, as a backport, on Debian 13's
+6.12.117, and in DQO-RDA mode (c3-standard-4) on net; reproduce.sh is at
 https://github.com/AmaanC/sticky-xdp
-The results on net were taken with both patches applied; patch 2 does
-not touch the removal paths. The 6.12.117 backport had patch 1 alone.
+The GQI-QPL reproduce.sh run on net was repeated with the two patches of
+this version applied. The DQO-RDA and pool disable results are from v1's
+kernel, which had patch 1 and v1's gve change to the pool path; that
+change did not touch the removal paths. The 6.12.117 backport had patch
+1 alone. In all of the above, net is at
+commit ef3e21c61baa ("net/tcp-ao: fix reset key lookup for IPv4
+segments on IPv6 listeners"), the base of this series.
 
-Patch 2 fixes a separate problem on the line patch 1 moves: the pool
-path passes an extack that is not valid for XDP_SETUP_XSK_POOL. It is
-latent with CONFIG_INIT_STACK_ALL_ZERO and was reproduced on a kernel
-built with CONFIG_INIT_STACK_ALL_PATTERN.
+Patch 2 fixes a separate problem that gve hits on the line patch 1
+moves: the XSK core passes drivers a struct netdev_bpf whose extack is
+not initialized, and gve and idpf read it. It is latent with
+CONFIG_INIT_STACK_ALL_ZERO and was reproduced on gve on a kernel built
+with CONFIG_INIT_STACK_ALL_PATTERN.
 
 Other drivers avoid the first problem by running their checks only when
 a program is installed (mlx5, ice, veth), and by refusing an MTU change
@@ -44,26 +49,30 @@ gve_adjust_config(), reached from gve_set_xdp(); that takes an
 allocation or device failure, not a configuration change, and is not
 addressed here.
 
-Also not changed, both found by reading the code during review of this
-series and not reproduced:
-- gve_xsk_pool_disable() unmaps the pool before it stops the queue, so
-  a receive poll that is still running can use a pool whose device
-  pointer has been cleared. That needs a separate fix.
-- xp_assign_dev() and xp_disable_drv_zc() pass drivers an on-stack
-  struct netdev_bpf that is not zeroed, and idpf_xsk_pool_setup() also
-  reads extack from it. Zeroing it in the core would cover every
-  driver; patch 2 fixes gve on its own and does not depend on that.
+Also not changed, found by reading the code during review of this
+series and not reproduced: gve_xsk_pool_disable() unmaps the pool
+before it stops the queue, so a receive poll that is still running can
+use a pool whose device pointer has been cleared. That needs a separate
+fix.
 
-Both were found with the help of an AI coding assistant, used
-interactively to read the driver and the XDP core, write the
-reproducers and run the tests; details are in each patch.
+That problem and the one patch 2 fixes were found with the help of an
+AI coding assistant, used interactively to read the driver and the XDP
+core, write the reproducers and run the tests; details are in each
+patch.
+
+v2:
+- Patch 2 now initializes the struct in the XSK core, in xp_assign_dev()
+  and xp_disable_drv_zc(), and replaces v1's gve-only change (Maciej).
+- Patch 1 is unchanged.
+v1: https://lore.kernel.org/netdev/20261203061215.487858-1-amaan.cheval@gmail.com/
 
 Amaan Cheval (2):
   gve: do not verify the XDP configuration on program or pool removal
-  gve: do not pass extack to the XDP check on XSK pool setup
+  xsk: initialize the struct netdev_bpf passed to ndo_bpf
 
- drivers/net/ethernet/google/gve/gve_main.c | 23 ++++++++++++++++------
- 1 file changed, 17 insertions(+), 6 deletions(-)
+ drivers/net/ethernet/google/gve/gve_main.c | 22 ++++++++++++++++------
+ net/xdp/xsk_buff_pool.c                    |  4 ++--
+ 2 files changed, 18 insertions(+), 8 deletions(-)
 
 
 base-commit: ef3e21c61baa74e39a49b75318bd4541562ec43f
