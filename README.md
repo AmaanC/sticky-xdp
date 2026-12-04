@@ -9,8 +9,9 @@ removed: the removal is refused, or it appears to succeed while the driver
 keeps running the program.
 
 The bug is in kernels since v6.4, including Debian 13's. It takes root to
-trigger. The fix is two patches, sent to netdev on 3 December 2026 and not
-upstream yet. This repository holds a reproducer, the patches, and the logs.
+trigger. The fix is two patches, sent to netdev on 3 December 2026 (v1) and
+on 4 December 2026 (v2), and not upstream yet. This repository holds a
+reproducer, the patches, and the logs.
 
 https://github.com/user-attachments/assets/caef5ec8-c423-4476-a73b-669ae6c7b53a
 
@@ -136,11 +137,16 @@ is 11 BPF instructions written out in `xdp-hold.c`.
 ## 2. Upstream status
 
 The fix is not in the Linux kernel yet. It is a two-patch series, sent to
-netdev, the kernel networking mailing list, on 3 December 2026:
+netdev, the kernel networking mailing list. Version 2 was sent on
+4 December 2026:
+[lore thread](https://lore.kernel.org/netdev/20261204062857.730993-1-amaan.cheval@gmail.com/T/#t),
+[patchwork](https://patchwork.kernel.org/project/netdevbpf/list/?series=1231557).
+Version 1 was sent on 3 December 2026:
 [lore thread](https://lore.kernel.org/netdev/20261203061215.487858-1-amaan.cheval@gmail.com/T/#t),
 [patchwork](https://patchwork.kernel.org/project/netdevbpf/list/?series=1230209).
-Version 2 of the series, as signed, is in [`patches/`](patches/). The v1
-mails as sent are in [`patches/v1/`](patches/v1/) and on the
+The v2 mails as sent are in [`patches/`](patches/) and on the
+[`archive/v2`](https://github.com/AmaanC/sticky-xdp/tree/archive/v2) branch.
+The v1 mails as sent are in [`patches/v1/`](patches/v1/) and on the
 [`archive/v1`](https://github.com/AmaanC/sticky-xdp/tree/archive/v1) branch.
 
 **Review video (6.5 min).** A walk-through of the bug, both patches, the
