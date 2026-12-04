@@ -13,7 +13,10 @@ trigger. The fix is two patches, sent to netdev on 3 December 2026 (v1) and
 on 4 December 2026 (v2), and not upstream yet. This repository holds a
 reproducer, the patches, and the logs.
 
-https://github.com/user-attachments/assets/caef5ec8-c423-4476-a73b-669ae6c7b53a
+
+https://github.com/user-attachments/assets/97904d89-44ac-48e4-ab3c-22e5d5e6aa51
+
+
 
 [1. Reproduce](#1-reproduce) ·
 [2. Upstream status](#2-upstream-status) ·
