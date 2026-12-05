@@ -20,7 +20,7 @@ How to read "Established":
 | 2 | High (one review), Medium (another) | Pool disable unmaps the pool before the queue is stopped | `gve_main.c:1734-1750`, `xsk_buff_pool.c:458`, `gve_rx_dqo.c:763` | read | yes | reorder: stop NAPI, then unmap; fix with 7 |
 | 3 | Medium | MTU can be raised past the XDP limit under an attached program | no `ndo_change_mtu` in `gve_main.c`; `gve_rx.c:855-856` | run (the state), read (the frames) | yes | follow-up patch drafted; needs a two-host test |
 | 4 | Medium | `gve_set_xdp()`: removal still fails if the ring rebuild fails | `gve_main.c:1640-1648`, `net/core/dev.c:10824-10825` | read | yes | make removal always clear the program; needs fault injection to test |
-| 5 | Medium | XSK core passes drivers an unzeroed `struct netdev_bpf`; idpf reads extack from it | `xsk_buff_pool.c:147`, `172`, `249-251`; `idpf/xsk.c:568`, `582`, `592`, `604` | read; run for gve (patch 2) | yes | two-line core patch (`= {}`), bpf tree; smallest follow-up |
+| 5 | Medium | XSK core passes drivers an unzeroed `struct netdev_bpf`; idpf reads extack from it | `xsk_buff_pool.c:147`, `172`, `249-251`; `idpf/xsk.c:568`, `582`, `592`, `604` | read; run for gve (patch 2) | yes | done: this is patch 2 of v2, sent 4 December 2026 |
 | 6 | Medium | `xsk_pools` bitmap freed and reallocated on every reset and resume | `gve_main.c:711-712`, `757`, `1328` | read (free and allocation); consequences not run | no | allocate once in probe; test with a forced reset |
 | 7 | Medium | A pool disable that fails after the unmap leaves rings on a pool the core frees | `gve_main.c:1747`, `1923`; `xsk_buff_pool.c:157-160`, `353` | read | no | same fix as 2 and 4 |
 | 8 | Medium | `gve_reg_xsk_pool()` never releases its XSK memory-model registration | `gve_main.c:1294` | read | no | fix with 1 |
@@ -30,8 +30,8 @@ How to read "Established":
 
 ## Suggested order
 
-1. **5**, the core zeroing. Two lines, covers every driver, and it is the one thing a
-   reviewer of patch 2 is likely to ask for. Not before the 24-hour wait after v1.
+1. **5**, the core zeroing. Done: a reviewer of v1 asked for it, and in v2 it replaces
+   v1's gve-only patch 2.
 2. **1 and 8**, the memory model. Highest severity, not disclosed anywhere yet, and it
    happens at valid configurations. Needs a reproduction first.
 3. **2 and 7**, the unmap order. Already disclosed; a reorder in one function.
@@ -84,9 +84,9 @@ How to read "Established":
 - `xp_assign_dev()` and `xp_disable_drv_zc()` declare `struct netdev_bpf bpf;` with no
   initialiser and set only `command`, `xsk.pool` and `xsk.queue_id`. It has been that
   way since `173d3adb6f43` (2018).
-- Only gve and idpf read `extack` on this path. Patch 2 fixes gve.
-  `idpf_xsk_pool_setup()` still passes it to `NL_SET_ERR_MSG_FMT_MOD()`.
-- **Fix:** `= {}` in both functions.
+- Only gve and idpf read `extack` on this path. v1's patch 2 changed gve alone, and
+  `idpf_xsk_pool_setup()` would still have passed it to `NL_SET_ERR_MSG_FMT_MOD()`.
+- **Fix:** `= {}` in both functions. This is patch 2 of v2, and it covers both drivers.
 
 ### 6. `xsk_pools` across a reset (Medium)
 

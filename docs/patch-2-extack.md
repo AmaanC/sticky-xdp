@@ -7,6 +7,13 @@ so the `extack` field is leftover stack. Since commit `091a3b6ff2b9`
 ("gve: Use extack to log xdp config verification errors") gve reads that
 field on the pool path and passes it to the error-message macros.
 
+The fix changed between versions of the series. In v1, patch 2 made gve pass
+NULL on the pool path. A reviewer asked for the cause to be fixed instead, so
+in v2 patch 2 is "xsk: initialize the struct netdev_bpf passed to ndo_bpf":
+`struct netdev_bpf bpf = {};` in `xp_assign_dev()` and `xp_disable_drv_zc()`.
+That makes `extack` NULL on this path for every driver. idpf reads the same
+field in `idpf_xsk_pool_setup()`; that was read in the source and not run.
+
 ## Why it is usually invisible
 
 `NL_SET_ERR_MSG_MOD()` and `NL_SET_ERR_MSG_FMT_MOD()` guard against a
@@ -53,17 +60,28 @@ see `security/Kconfig.hardening`). `xdp->extack` is then always
 `0xfefefefefefefefe`, a non-canonical address, and the store faults on
 every run.
 
-Two such kernels were built from the net tree, each booted once:
+Three such kernels were built from the net tree, each booted once:
 
 | Kernel | Tree | Expected on `xsk_trigger ens4 0` |
 |---|---|---|
 | `...-p2-before+` | patch 1 only | general protection fault in the gve XDP check, address `0xfefefefefefefefe` |
-| `...-p2-after+` | patch 1 and 2 | `bind failed: Invalid argument`, one `XDP load failed` warning in dmesg, no fault |
+| `...-p2-after+` | patch 1 and v1's patch 2 (gve passes NULL) | `bind failed: Invalid argument`, one `XDP load failed` warning in dmesg, no fault |
+| `...-v2-core+` | patch 1 and v2's patch 2 (the core initialiser), no gve change | the same: `bind failed: Invalid argument`, the warning, no fault |
 
 The fault on the first kernel kills the
 trigger while it holds the RTNL lock, so the VM needs a reset afterwards.
 
-## Verified
+## Verified, v2 (the XSK core change)
+
+- `net/xdp/xsk_buff_pool.o` and the gve directory build with `W=1` with no
+  warnings. Logs are not included here.
+- Live on gVNIC GQI-QPL, net `ef3e21c61baa`, pattern stack init, MTU 1460,
+  RX 2 / TX 2: the bind is refused with `-EINVAL`, the `XDP load failed`
+  warning is logged, and there is no fault. The warning matters: it shows the
+  bind reached the function that writes through `extack`. Log in
+  `../results/patch2-v2-after-7.4.0-rc3.txt`.
+
+## Verified, v1 (gve passes NULL)
 
 - Patch 1 + 2 build with `W=1` (allmodconfig and allyesconfig, gve
   directory) with no warnings. Logs are not included here.
@@ -74,4 +92,5 @@ trigger while it holds the RTNL lock, so the VM needs a reset afterwards.
 - Live on gVNIC GQI-QPL, net `ef3e21c61baa`, pattern stack
   init: without patch 2 a general protection fault at
   `0xfefefefefefefefe` in `gve_verify_xdp_configuration`; with it a clean
-  refusal. Logs in `../results/patch2-*.txt`.
+  refusal. Logs in `../results/patch2-before-7.4.0-rc3.txt` and
+  `../results/patch2-after-7.4.0-rc3.txt`.

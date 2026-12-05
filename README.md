@@ -140,21 +140,16 @@ is 11 BPF instructions written out in `xdp-hold.c`.
 ## 2. Upstream status
 
 The fix is not in the Linux kernel yet. It is a two-patch series, sent to
-netdev, the kernel networking mailing list. Version 2 was sent on
-4 December 2026:
-[lore thread](https://lore.kernel.org/netdev/20261204062857.730993-1-amaan.cheval@gmail.com/T/#t),
-[patchwork](https://patchwork.kernel.org/project/netdevbpf/list/?series=1231557).
-Version 1 was sent on 3 December 2026:
-[lore thread](https://lore.kernel.org/netdev/20261203061215.487858-1-amaan.cheval@gmail.com/T/#t),
-[patchwork](https://patchwork.kernel.org/project/netdevbpf/list/?series=1230209).
-The v2 mails as sent are in [`patches/`](patches/) and on the
-[`archive/v2`](https://github.com/AmaanC/sticky-xdp/tree/archive/v2) branch.
-The v1 mails as sent are in [`patches/v1/`](patches/v1/) and on the
-[`archive/v1`](https://github.com/AmaanC/sticky-xdp/tree/archive/v1) branch.
+netdev, the kernel networking mailing list.
 
-**Review video (6.5 min).** A walk-through of the bug, both patches, the
-testing, the commit message as sent, likely reviewer questions, and the
-other problems found near the series:
+| Version | Sent | Thread | Mails as sent |
+|---|---|---|---|
+| v2 (current) | 4 December 2026 | [lore](https://lore.kernel.org/netdev/20261204062857.730993-1-amaan.cheval@gmail.com/T/#t) · [patchwork](https://patchwork.kernel.org/project/netdevbpf/list/?series=1231557) | [`patches/`](patches/) · branch [`archive/v2`](https://github.com/AmaanC/sticky-xdp/tree/archive/v2) |
+| v1 | 3 December 2026 | [lore](https://lore.kernel.org/netdev/20261203061215.487858-1-amaan.cheval@gmail.com/T/#t) · [patchwork](https://patchwork.kernel.org/project/netdevbpf/list/?series=1230209) | [`patches/v1/`](patches/v1/) · branch [`archive/v1`](https://github.com/AmaanC/sticky-xdp/tree/archive/v1) |
+
+**Review video (6.5 min), updated for v2.** A walk-through of the bug, both
+patches, the testing, the commit message as sent, likely reviewer questions,
+and the other problems found near the series:
 [video/gve-xdp-series-review-small.mp4](video/gve-xdp-series-review-small.mp4).
 The other problems are listed, with file, line and status, in
 [docs/found-along-the-way.md](docs/found-along-the-way.md).
@@ -163,10 +158,10 @@ For kernel developers:
 
 | | |
 |---|---|
-| Series | `[PATCH net 0/2] gve: fix XDP program and XSK pool removal after a config change` |
+| Series | `[PATCH net v2 0/2] gve, xsk: fix XDP removal after a config change and an uninitialized extack` |
 | Base | netdev/net `ef3e21c61baa74e39a49b75318bd4541562ec43f` (builds as 7.4.0-rc3); both patches apply with `git am` |
-| Fixes | Patch 1: two commits from v6.4. Patch 2: one commit from v6.19, since backported to 6.18.y. Both carry `Cc: stable` |
-| Stable | Both apply cleanly to 6.18.y, 7.2.y and 7.3.y. On 6.6.y and 6.12.y patch 2 is not needed and patch 1 needs the adapted [`fix-6.12.diff`](repro/debian-6.12/fix-6.12.diff), which applies to both. 6.1 and older have no XDP in gve |
+| Fixes | Patch 1: two gve commits from v6.4. Patch 2: the two driver commits that began reading the pointer, idpf's from v6.18 and gve's from v6.19 (since backported to 6.18.y). Both carry `Cc: stable` |
+| Stable | Patch 1 applies cleanly to 6.18.y, 7.2.y and 7.3.y. Patch 2 is needed where a driver reads the pointer: 6.18.y (idpf from 6.18, gve from 6.18.55) and later. It applies cleanly to 6.18.y and 7.3.y, and to 7.2.y once one context line is adjusted, with no change to the code. On 6.6.y and 6.12.y patch 2 is not needed and patch 1 needs the adapted [`fix-6.12.diff`](repro/debian-6.12/fix-6.12.diff), which applies to both. 6.1 and older have no XDP in gve. Checked on 4 December 2026 against 6.18.66, 7.2.15 and 7.3.7 |
 | Check the files | `sha256sum -c patches/SHA256SUMS` |
 
 ## 3. The bug and the fix, in short
@@ -228,14 +223,14 @@ are unaffected; on others a refused bind writes through that pointer
 │   ├── 0002-xsk-initialize-the-struct-netdev_bpf-passed-to-ndo_b.patch
 │   ├── SHA256SUMS
 │   └── v1/                         v1 as sent, with its own SHA256SUMS
-├── results/                        output of real runs (16 logs)
+├── results/                        output of real runs (17 logs)
 │   ├── stock-*.txt, patched-*.txt  reproduce.sh: stock = unmodified kernel, patched = with the fix
 │   ├── dqo-rda-*.txt               the same two runs on the DQO-RDA queue format
 │   ├── warn-6.12.117.txt           the full kernel WARNING
 │   ├── unregister-*.txt            unregister-test.sh, on DQO-RDA
 │   ├── pool-*.txt                  the two pool scripts, four logs
 │   ├── selftest-queues-*.txt       the kernel selftest drivers/net/queues.py with the fix
-│   └── patch2-*.txt                xsk_trigger before and after patch 2
+│   └── patch2-*.txt                xsk_trigger before and after patch 2 (v1's gve version and v2's core version)
 ├── docs/
 │   ├── patch-1-findings.md         the first investigation, on Debian's 6.12
 │   ├── patch-2-extack.md           why the patch 2 bug is usually invisible, and how to make it show
@@ -278,7 +273,7 @@ log when the VM is back.
 | `repro/unregister-test.sh`, DQO-RDA | net, 7.4.0-rc3 | [WARNING](results/unregister-stock-net-7.4.0-rc3.txt) at `net/core/dev.c:10691`, the `WARN_ON` in `dev_xdp_uninstall()` (inlined, so the trace names `unregister_netdevice_many_notify`) | [no warning](results/unregister-patched-net-7.4.0-rc3.txt) |
 | `repro/xsk/pool-after-mtu-raise.sh` | net, 7.4.0-rc3 | [`BUG PRESENT`](results/pool-stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/pool-patched-net-7.4.0-rc3.txt) |
 | `repro/xsk/pool-after-queue-raise.sh` | net, 7.4.0-rc3 | [`BUG PRESENT`](results/pool-queues-stock-net-7.4.0-rc3.txt) | [`BUG NOT PRESENT`](results/pool-queues-patched-net-7.4.0-rc3.txt) |
-| `repro/xsk/xsk_trigger` (patch 2) | net, 7.4.0-rc3, pattern stack init | [general protection fault](results/patch2-before-7.4.0-rc3.txt) | [bind refused, no fault](results/patch2-after-7.4.0-rc3.txt) |
+| `repro/xsk/xsk_trigger` (patch 2) | net, 7.4.0-rc3, pattern stack init | [general protection fault](results/patch2-before-7.4.0-rc3.txt) | [bind refused, no fault](results/patch2-v2-after-7.4.0-rc3.txt) with v2's core change; [the same](results/patch2-after-7.4.0-rc3.txt) with v1's gve change |
 
 All runs were on GCE n2-standard-4 VMs with a gVNIC in GQI-QPL mode, except
 the two DQO-RDA rows, which ran on a c3-standard-4 VM on the same MTU 4000
@@ -296,9 +291,14 @@ network.
   [`fix-6.12.diff`](repro/debian-6.12/fix-6.12.diff), built as a module
   ([how](docs/debian-6.12.md)).
 - The two pool tests ran on a second VM on an MTU 3000 network.
-- Patch 2 was tested on two kernels built with
+- Patch 2 was tested on kernels built with
   `CONFIG_INIT_STACK_ALL_PATTERN`, which makes the uninitialised pointer the
-  same on every run.
+  same on every run: one with patch 1 only, one with patch 1 and v1's gve
+  change, and one with patch 1 and v2's XSK core change. idpf, the other
+  driver that reads the pointer, was read and not run.
+- The DQO-RDA, pool and unregister rows are from v1's kernel (patch 1 and
+  v1's gve change to the pool path, which did not touch the removal paths).
+  `repro/reproduce.sh` on GQI-QPL was repeated with both v2 patches.
 - The kernel selftest `drivers/net/queues.py` passes with the series applied
   ([log](results/selftest-queues-net-7.4.0-rc3.txt)). `drivers/net/xdp.py` was not run; it needs
   a second host.

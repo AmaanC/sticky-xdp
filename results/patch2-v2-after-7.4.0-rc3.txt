@@ -1,0 +1,13 @@
+# 2026-12-03, GCE n2-standard-4, gVNIC GQI-QPL, RX 2 / TX 2 (max 2), MTU 1460
+# kernel 7.4.0-rc3-v2-core+ : net ef3e21c61baa + patch 1 + the XSK core change
+# (struct netdev_bpf bpf = {} in xp_assign_dev() and xp_disable_drv_zc()),
+# without v1's gve patch 2, CONFIG_INIT_STACK_ALL_PATTERN=y
+# command: sudo ip link set dev ens4 mtu 1460 && sudo repro/xsk/xsk_trigger ens4 0; sudo dmesg | tail -5
+binding zero-copy AF_XDP socket to ens4 queue 0 ...
+bind failed: Invalid argument (errno 22)
+the bug is the extack write inside that refusal; check dmesg on a CONFIG_INIT_STACK_ALL_PATTERN kernel.
+[   50.886476] gve 0000:00:04.0 ens4: Device link is up.
+[   50.934966] gve 0000:00:04.0 ens4: Device link is up.
+[   51.949578] gve 0000:00:04.0 ens4: Device link is up.
+[   53.050215] gve 0000:00:04.0 ens4: Device link is up.
+[  298.319580] gve 0000:00:04.0 ens4: XDP load failed: The number of configured RX queues 2 should be equal to the number of configured TX queues 2 and the number of configured RX/TX queues should be less than or equal to half the maximum number of RX/TX queues 2.
