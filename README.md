@@ -10,9 +10,8 @@ keeps running the program.
 
 The bug is in kernels since v6.4, including Debian 13's. It takes root to
 trigger. The fix is two patches, sent to netdev on 3 December 2026 (v1) and
-on 4 December 2026 (v2), and applied to the net tree on 10 December 2026.
-This repository holds a
-reproducer, the patches, and the logs.
+on 4 December 2026 (v2), and merged into Linux on 10 December 2026, in
+v7.4-rc7. This repository holds a reproducer, the patches, and the logs.
 
 
 https://github.com/user-attachments/assets/97904d89-44ac-48e4-ab3c-22e5d5e6aa51
@@ -140,9 +139,9 @@ is 11 BPF instructions written out in `xdp-hold.c`.
 
 ## 2. Upstream status
 
-The fix was applied to the net tree, the kernel networking fixes tree, on
-10 December 2026. It is a two-patch series, sent to netdev, the kernel
-networking mailing list.
+The fix is in the Linux kernel since v7.4-rc7. It was applied to the net
+tree and merged into mainline on 10 December 2026. It is a two-patch series,
+sent to netdev, the kernel networking mailing list.
 
 | Version | Sent | Thread | Mails as sent |
 |---|---|---|---|
@@ -164,7 +163,7 @@ For kernel developers:
 | Series | `[PATCH net v2 0/2] gve, xsk: fix XDP removal after a config change and an uninitialized extack` |
 | Base | netdev/net `ef3e21c61baa74e39a49b75318bd4541562ec43f` (builds as 7.4.0-rc3); both patches apply with `git am` |
 | Fixes | Patch 1: two gve commits from v6.4. Patch 2: the two driver commits that began reading the pointer, idpf's from v6.18 and gve's from v6.19 (since backported to 6.18.y). Both carry `Cc: stable` |
-| Stable | 7.3.y and 6.18.y need both patches, and both apply cleanly. 6.12.y and 6.6.y need patch 1 only, in the adapted form of [`fix-6.12.diff`](repro/debian-6.12/fix-6.12.diff); that backport follows once the fix is in mainline. 6.1.y has no XDP in gve. Checked on 10 December 2026 against 7.3.8, 6.18.67, 6.12.121 and 6.6.164 |
+| Stable | 7.3.y and 6.18.y need both patches, and both apply cleanly. 6.12.y and 6.6.y need patch 1 only, in the adapted form of [`fix-6.12.diff`](repro/debian-6.12/fix-6.12.diff); that backport is being prepared. 6.1.y has no XDP in gve. Checked on 10 December 2026 against 7.3.8, 6.18.67, 6.12.121 and 6.6.164 |
 | Check the files | `sha256sum -c patches/SHA256SUMS` |
 
 ## 3. The bug and the fix, in short
