@@ -10,7 +10,8 @@ keeps running the program.
 
 The bug is in kernels since v6.4, including Debian 13's. It takes root to
 trigger. The fix is two patches, sent to netdev on 3 December 2026 (v1) and
-on 4 December 2026 (v2), and not upstream yet. This repository holds a
+on 4 December 2026 (v2), and applied to the net tree on 10 December 2026.
+This repository holds a
 reproducer, the patches, and the logs.
 
 
@@ -139,12 +140,13 @@ is 11 BPF instructions written out in `xdp-hold.c`.
 
 ## 2. Upstream status
 
-The fix is not in the Linux kernel yet. It is a two-patch series, sent to
-netdev, the kernel networking mailing list.
+The fix was applied to the net tree, the kernel networking fixes tree, on
+10 December 2026. It is a two-patch series, sent to netdev, the kernel
+networking mailing list.
 
 | Version | Sent | Thread | Mails as sent |
 |---|---|---|---|
-| v2 (current) | 4 December 2026 | [lore](https://lore.kernel.org/netdev/20261204062857.730993-1-amaan.cheval@gmail.com/T/#t) · [patchwork](https://patchwork.kernel.org/project/netdevbpf/list/?series=1231557) | [`patches/`](patches/) · branch [`archive/v2`](https://github.com/AmaanC/sticky-xdp/tree/archive/v2) |
+| v2 (applied) | 4 December 2026 | [lore](https://lore.kernel.org/netdev/20261204062857.730993-1-amaan.cheval@gmail.com/T/#t) · [patchwork](https://patchwork.kernel.org/project/netdevbpf/list/?series=1231557) | [`patches/`](patches/) · branch [`archive/v2`](https://github.com/AmaanC/sticky-xdp/tree/archive/v2) |
 | v1 | 3 December 2026 | [lore](https://lore.kernel.org/netdev/20261203061215.487858-1-amaan.cheval@gmail.com/T/#t) · [patchwork](https://patchwork.kernel.org/project/netdevbpf/list/?series=1230209) | [`patches/v1/`](patches/v1/) · branch [`archive/v1`](https://github.com/AmaanC/sticky-xdp/tree/archive/v1) |
 
 **Review video (6.5 min), updated for v2.** A walk-through of the bug, both
@@ -158,10 +160,11 @@ For kernel developers:
 
 | | |
 |---|---|
+| Applied | 10 December 2026, to netdev/net: patch 1 as [`e6df06398b2c`](https://git.kernel.org/netdev/net/c/e6df06398b2c), patch 2 as [`f973fc680174`](https://git.kernel.org/netdev/net/c/f973fc680174). Reviewed-by Maciej Fijalkowski on patch 2; applied by Willem de Bruijn |
 | Series | `[PATCH net v2 0/2] gve, xsk: fix XDP removal after a config change and an uninitialized extack` |
 | Base | netdev/net `ef3e21c61baa74e39a49b75318bd4541562ec43f` (builds as 7.4.0-rc3); both patches apply with `git am` |
 | Fixes | Patch 1: two gve commits from v6.4. Patch 2: the two driver commits that began reading the pointer, idpf's from v6.18 and gve's from v6.19 (since backported to 6.18.y). Both carry `Cc: stable` |
-| Stable | Patch 1 applies cleanly to 6.18.y, 7.2.y and 7.3.y. Patch 2 is needed where a driver reads the pointer: 6.18.y (idpf from 6.18, gve from 6.18.55) and later. It applies cleanly to 6.18.y and 7.3.y, and to 7.2.y once one context line is adjusted, with no change to the code. On 6.6.y and 6.12.y patch 2 is not needed and patch 1 needs the adapted [`fix-6.12.diff`](repro/debian-6.12/fix-6.12.diff), which applies to both. 6.1 and older have no XDP in gve. Checked on 4 December 2026 against 6.18.66, 7.2.15 and 7.3.7 |
+| Stable | 7.3.y and 6.18.y need both patches, and both apply cleanly. 6.12.y and 6.6.y need patch 1 only, in the adapted form of [`fix-6.12.diff`](repro/debian-6.12/fix-6.12.diff); that backport follows once the fix is in mainline. 6.1.y has no XDP in gve. Checked on 10 December 2026 against 7.3.8, 6.18.67, 6.12.121 and 6.6.164 |
 | Check the files | `sha256sum -c patches/SHA256SUMS` |
 
 ## 3. The bug and the fix, in short
