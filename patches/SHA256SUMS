@@ -1,3 +1,5 @@
 21e80bd805c871bbdeef1ff221fae83418f9b6f276d774504d26dae706a371fb  0000-cover-letter.patch
 0a8d942d922d9994f4e07ff0795631314563712c85b4abe600abfe467780dcd1  0001-gve-do-not-verify-the-XDP-configuration-on-program-o.patch
 bd7af3e5ca108d0ef9d076b9dd6aa0f0079b7b7e65318ec1d633373fc43ba1a2  0002-xsk-initialize-the-struct-netdev_bpf-passed-to-ndo_b.patch
+a929c02d03b9330eedfcf1a9ca633ed44a1b68c94996ecf247ef5ca9be00f10b  stable/6.12.y-0001-gve-do-not-verify-the-XDP-configuration-on-program-o.patch
+75f32d21d4ea368f59f64bc698e69f07b55abd023ebe9c149a5b45f91a740e53  stable/6.6.y-0001-gve-do-not-verify-the-XDP-configuration-on-program-o.patch
